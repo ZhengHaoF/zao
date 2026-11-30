@@ -13,6 +13,7 @@ use std::os::windows::process::CommandExt;
 const MOTHER_C: &[u8] = include_bytes!("../assets/zhi_en.c");
 const MOTHER_EXE: &[u8] = include_bytes!("../assets/zhi_en.exe");
 const ANCHOR: &str = "    词元表插入系统函数(OPEN";
+const SYS_ANCHOR: &str = "词元表插入系统函数(EXIT, \"exit\");";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Deserialize, Clone)]
@@ -85,6 +86,70 @@ fn code_of(eng: &str) -> Option<&'static str> {
         "extern" => "词元_extern",
         _ => return None,
     })
+}
+
+/// 27 个系统函数：源码里的英文调用名 -> 母本中的编码常量（顺序即 PE 导入表顺序，不可调换）
+const SYS_FUNCS: &[(&str, &str)] = &[
+    ("open", "OPEN"),
+    ("read", "READ"),
+    ("creat", "CREA"),
+    ("write", "WRIT"),
+    ("lseek", "LSEE"),
+    ("close", "CLOS"),
+    ("fopen", "FOPE"),
+    ("fwrite", "FWRI"),
+    ("fread", "FREA"),
+    ("fclose", "FCLO"),
+    ("strlen", "STRL"),
+    ("printf", "PRTF"),
+    ("malloc", "MALC"),
+    ("memset", "MSET"),
+    ("memcmp", "MCMP"),
+    ("realloc", "REAL"),
+    ("free", "FREE"),
+    ("memcpy", "MCPY"),
+    ("strcpy", "SCPY"),
+    ("strncpy", "SNCP"),
+    ("strcmp", "SCMP"),
+    ("strncmp", "SNCM"),
+    ("strcat", "SCAT"),
+    ("strrchr", "SRCH"),
+    ("strchr", "SCHR"),
+    ("strdup", "SDUP"),
+    ("exit", "EXIT"),
+];
+
+fn sys_code_of(eng: &str) -> Option<&'static str> {
+    SYS_FUNCS.iter().find(|(n, _)| *n == eng).map(|(_, c)| *c)
+}
+
+/// 目标词的语义家族（关键字按家族归一，系统函数按函数名区分）
+fn target_family(eng: &str) -> Option<String> {
+    if let Some(c) = code_of(eng) {
+        Some(family(c).to_string())
+    } else if sys_code_of(eng).is_some() {
+        Some(format!("fn:{}", eng))
+    } else {
+        None
+    }
+}
+
+/// 某个写法已经被占用的家族（中英文关键字 + 27 个系统函数名）
+fn used_family(word: &str) -> Option<String> {
+    if let Some(c) = existing_code(word) {
+        Some(family(c).to_string())
+    } else if SYS_FUNCS.iter().any(|(n, _)| *n == word) {
+        Some(format!("fn:{}", word))
+    } else {
+        None
+    }
+}
+
+fn fam_label(fam: &str) -> String {
+    match fam.strip_prefix("fn:") {
+        Some(f) => format!("系统函数 {}", f),
+        None => fam.to_string(),
+    }
 }
 
 /// 现有关键词 -> 编码（用于冲突检测）
@@ -211,32 +276,37 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
         return Err("语言名太长了（最多 24 字）".into());
     }
 
-    // 1. 校验并整理关键词
-    let mut words: Vec<(String, String)> = Vec::new(); // (code, word)
+    // 1. 校验并整理词表
+    let mut words: Vec<(bool, String, String)> = Vec::new(); // (是否系统函数, 编码, 你的写法)
     let mut by_eng: HashMap<String, String> = HashMap::new();
     for p in &req.map {
-        let code = code_of(&p.eng).ok_or_else(|| format!("未知关键词：{}", p.eng))?;
+        let fam = target_family(&p.eng).ok_or_else(|| format!("未知关键词：{}", p.eng))?;
+        let (is_sys, code) = match (sys_code_of(&p.eng), code_of(&p.eng)) {
+            (Some(c), _) => (true, c),
+            (None, Some(c)) => (false, c),
+            (None, None) => unreachable!(),
+        };
         let custom = p.custom.trim().to_string();
         if custom.is_empty() || custom == p.eng {
             continue;
         }
         validate_word(&custom)?;
-        if let Some(existing) = existing_code(&custom) {
-            if family(existing) != family(code) {
+        if let Some(existing) = used_family(&custom) {
+            if existing != fam {
                 return Err(format!(
                     "「{}」已经被用作 {} 的写法，换一个词吧",
                     custom,
-                    family(existing)
+                    fam_label(&existing)
                 ));
             }
             by_eng.insert(p.eng.clone(), custom.clone());
             continue; // 同义重复，不用再加
         }
-        if words.iter().any(|(_, w)| w == &custom) {
+        if words.iter().any(|(_, _, w)| w == &custom) {
             return Err(format!("关键词「{}」重复了", custom));
         }
         by_eng.insert(p.eng.clone(), custom.clone());
-        words.push((code.to_string(), custom));
+        words.push((is_sys, code.to_string(), custom));
     }
 
     // 2. 准备母本与输出目录
@@ -266,25 +336,46 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
     // 3. 生成带新词表的源码
     let t0 = Instant::now();
     let mother_src = decode_gbk(MOTHER_C);
-    let mut insert = String::new();
-    for (code, word) in &words {
-        insert.push_str(&format!("    词元表插入关键词({},\"{}\");\r\n", code, word));
+    let mut kw_insert = String::new();
+    let mut fn_insert = String::new();
+    for (is_sys, code, word) in &words {
+        if *is_sys {
+            fn_insert.push_str(&format!("    词元表插入系统函数({},\"{}\");\r\n", code, word));
+        } else {
+            kw_insert.push_str(&format!("    词元表插入关键词({},\"{}\");\r\n", code, word));
+        }
     }
     let pos = mother_src
         .find(ANCHOR)
         .ok_or("母本源码里找不到词表锚点，母本可能被改坏了")?;
     let line_start = mother_src[..pos].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    let mut src = String::with_capacity(mother_src.len() + insert.len());
+    let mut src = String::with_capacity(mother_src.len() + kw_insert.len() + fn_insert.len());
     src.push_str(&mother_src[..line_start]);
-    src.push_str(&insert);
+    src.push_str(&kw_insert);
     src.push_str(&mother_src[line_start..]);
+
+    // 系统函数别名插在母本注册块末尾（EXIT 之后）
+    if !fn_insert.is_empty() {
+        let fpos = src
+            .find(SYS_ANCHOR)
+            .ok_or("母本源码里找不到系统函数锚点，母本可能被改坏了")?;
+        let fend = src[fpos..].find('\n').map(|i| fpos + i + 1).unwrap_or(src.len());
+        src.insert_str(fend, &fn_insert);
+    }
 
     let src_path = out_dir.join("lang_src.c");
     fs::write(&src_path, encode_gbk(&src)).map_err(|e| e.to_string())?;
+    let kw_count = words.iter().filter(|(s, _, _)| !*s).count();
+    let fn_count = words.len() - kw_count;
     steps.push(Step {
         name: "① 写入关键词表".into(),
         ok: true,
-        detail: format!("新增 {} 个词 · 源码 {} KB", words.len(), src.len() / 1024),
+        detail: format!(
+            "关键字 {} · 系统函数 {} · 源码 {} KB",
+            kw_count,
+            fn_count,
+            src.len() / 1024
+        ),
         ms: t0.elapsed().as_millis() as u64,
     });
 
@@ -371,9 +462,10 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
     };
     let greeting = format!("你好，{} 世界！", name);
     let demo = format!(
-        "{i} main({i} argc, {c} **argv)\r\n{{\r\n    printf(\"{g}\");\r\n    {r} 0;\r\n}}\r\n",
+        "{i} main({i} argc, {c} **argv)\r\n{{\r\n    {p}(\"{g}\");\r\n    {r} 0;\r\n}}\r\n",
         i = w("int"),
         c = w("char"),
+        p = w("printf"),
         r = w("return"),
         g = greeting
     );
@@ -427,10 +519,14 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
         "compiler": "lang.exe",
         "source": "lang_src.c",
         "demo": "demo.c",
-        "keywords": words.iter().map(|(code, w)| {
-            serde_json::json!({ "code": code, "word": w, "family": family(code) })
+        "keywords": words.iter().map(|(is_sys, code, w)| {
+            serde_json::json!({
+                "code": code,
+                "word": w,
+                "scope": if *is_sys { "system" } else { "keyword" }
+            })
         }).collect::<Vec<_>>(),
-        "note": "关键词表为并集模式：英文原词仍可用，保证编译器可自举。"
+        "note": "词表为并集模式：英文原词仍可用，保证编译器可自举；系统函数别名只改词法写法，PE 导入名不变。"
     });
     fs::write(
         out_dir.join("lang.json"),

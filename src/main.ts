@@ -1,30 +1,58 @@
 import { invoke } from "@tauri-apps/api/core";
 
-type KwDef = { eng: string; code: string; fam: string; cn: string };
+type KwDef = { eng: string; fam: string; cn: string; group: string; sys?: boolean };
 
 const KEYWORDS: KwDef[] = [
-  { eng: "int", code: "词元_int", fam: "int", cn: "整型" },
-  { eng: "char", code: "词元_char", fam: "char", cn: "字符" },
-  { eng: "void", code: "词元_char", fam: "void", cn: "空" },
-  { eng: "uint8_t", code: "词元_uint8", fam: "uint8_t", cn: "字节8" },
-  { eng: "uint16_t", code: "词元_uint16", fam: "uint16_t", cn: "字节16" },
-  { eng: "uint32_t", code: "词元_uint32", fam: "uint32_t", cn: "字节32" },
-  { eng: "uint64_t", code: "词元_uint64", fam: "uint64_t", cn: "字节64" },
-  { eng: "if", code: "词元_if", fam: "if", cn: "若" },
-  { eng: "else", code: "词元_else", fam: "else", cn: "否则" },
-  { eng: "while", code: "词元_while", fam: "while", cn: "当" },
-  { eng: "switch", code: "词元_switch", fam: "switch", cn: "选择" },
-  { eng: "case", code: "词元_case", fam: "case", cn: "分支" },
-  { eng: "default", code: "词元_default", fam: "default", cn: "默认" },
-  { eng: "break", code: "词元_break", fam: "break", cn: "跳出" },
-  { eng: "goto", code: "词元_goto", fam: "goto", cn: "跳转" },
-  { eng: "return", code: "词元_return", fam: "return", cn: "返" },
-  { eng: "sizeof", code: "词元_sizeof", fam: "sizeof", cn: "取大小" },
-  { eng: "struct", code: "词元_struct", fam: "struct", cn: "结构" },
-  { eng: "enum", code: "词元_enum", fam: "enum", cn: "枚举" },
-  { eng: "class", code: "词元_class", fam: "class", cn: "类" },
-  { eng: "new", code: "词元_new", fam: "new", cn: "新" },
-  { eng: "extern", code: "词元_extern", fam: "extern", cn: "外部" },
+  { eng: "int", fam: "int", cn: "整型", group: "类型" },
+  { eng: "char", fam: "char", cn: "字符", group: "类型" },
+  { eng: "void", fam: "char", cn: "空", group: "类型" },
+  { eng: "uint8_t", fam: "uint8_t", cn: "字节8", group: "类型" },
+  { eng: "uint16_t", fam: "uint16_t", cn: "字节16", group: "类型" },
+  { eng: "uint32_t", fam: "uint32_t", cn: "字节32", group: "类型" },
+  { eng: "uint64_t", fam: "uint64_t", cn: "字节64", group: "类型" },
+  { eng: "if", fam: "if", cn: "若", group: "流程" },
+  { eng: "else", fam: "else", cn: "否则", group: "流程" },
+  { eng: "while", fam: "while", cn: "当", group: "流程" },
+  { eng: "switch", fam: "switch", cn: "选择", group: "流程" },
+  { eng: "case", fam: "case", cn: "分支", group: "流程" },
+  { eng: "default", fam: "default", cn: "默认", group: "流程" },
+  { eng: "break", fam: "break", cn: "跳出", group: "流程" },
+  { eng: "goto", fam: "goto", cn: "跳转", group: "跳转" },
+  { eng: "return", fam: "return", cn: "返", group: "跳转" },
+  { eng: "sizeof", fam: "sizeof", cn: "取大小", group: "跳转" },
+  { eng: "struct", fam: "struct", cn: "结构", group: "结构" },
+  { eng: "enum", fam: "enum", cn: "枚举", group: "结构" },
+  { eng: "class", fam: "class", cn: "类", group: "结构" },
+  { eng: "new", fam: "new", cn: "新", group: "结构" },
+  { eng: "extern", fam: "extern", cn: "外部", group: "结构" },
+
+  { eng: "open", fam: "open", cn: "打开", group: "系统函数", sys: true },
+  { eng: "read", fam: "read", cn: "读取", group: "系统函数", sys: true },
+  { eng: "creat", fam: "creat", cn: "建立", group: "系统函数", sys: true },
+  { eng: "write", fam: "write", cn: "写入", group: "系统函数", sys: true },
+  { eng: "lseek", fam: "lseek", cn: "定位", group: "系统函数", sys: true },
+  { eng: "close", fam: "close", cn: "关闭", group: "系统函数", sys: true },
+  { eng: "fopen", fam: "fopen", cn: "开文件", group: "系统函数", sys: true },
+  { eng: "fwrite", fam: "fwrite", cn: "写文件", group: "系统函数", sys: true },
+  { eng: "fread", fam: "fread", cn: "读文件", group: "系统函数", sys: true },
+  { eng: "fclose", fam: "fclose", cn: "关文件", group: "系统函数", sys: true },
+  { eng: "strlen", fam: "strlen", cn: "长度", group: "系统函数", sys: true },
+  { eng: "printf", fam: "printf", cn: "打印", group: "系统函数", sys: true },
+  { eng: "malloc", fam: "malloc", cn: "分配", group: "系统函数", sys: true },
+  { eng: "memset", fam: "memset", cn: "清零", group: "系统函数", sys: true },
+  { eng: "memcmp", fam: "memcmp", cn: "比较块", group: "系统函数", sys: true },
+  { eng: "realloc", fam: "realloc", cn: "再分配", group: "系统函数", sys: true },
+  { eng: "free", fam: "free", cn: "释放", group: "系统函数", sys: true },
+  { eng: "memcpy", fam: "memcpy", cn: "复制块", group: "系统函数", sys: true },
+  { eng: "strcpy", fam: "strcpy", cn: "复制串", group: "系统函数", sys: true },
+  { eng: "strncpy", fam: "strncpy", cn: "复制串N", group: "系统函数", sys: true },
+  { eng: "strcmp", fam: "strcmp", cn: "比较串", group: "系统函数", sys: true },
+  { eng: "strncmp", fam: "strncmp", cn: "比较串N", group: "系统函数", sys: true },
+  { eng: "strcat", fam: "strcat", cn: "拼接串", group: "系统函数", sys: true },
+  { eng: "strrchr", fam: "strrchr", cn: "末字符", group: "系统函数", sys: true },
+  { eng: "strchr", fam: "strchr", cn: "找字符", group: "系统函数", sys: true },
+  { eng: "strdup", fam: "strdup", cn: "堆复制", group: "系统函数", sys: true },
+  { eng: "exit", fam: "exit", cn: "退出", group: "系统函数", sys: true },
 ];
 
 const PRESETS: { name: string; map: Record<string, string> }[] = [
@@ -184,7 +212,7 @@ function refreshCount(): void {
       seen.set(v, k.eng);
     }
   }
-  el("#wordCount").textContent = String(n);
+  el("#wordCount").textContent = `${n}/${KEYWORDS.length}`;
   const inputs = document.querySelectorAll<HTMLInputElement>(".kw-input");
   inputs.forEach((inp) => {
     const v = inp.value.trim();
@@ -197,14 +225,23 @@ function refreshCount(): void {
 function buildTable(): void {
   const body = document.querySelector("#kwTable tbody");
   if (!body) return;
-  body.innerHTML = KEYWORDS.map(
-    (k, idx) => `
+  let html = "";
+  let group = "";
+  let gCount = 0;
+  KEYWORDS.forEach((k, idx) => {
+    if (k.group !== group) {
+      group = k.group;
+      gCount = KEYWORDS.filter((x) => x.group === group).length;
+      html += `<tr class="grouphdr"><td colspan="3">${group}<span class="gnum">${gCount}</span></td></tr>`;
+    }
+    html += `
     <tr>
-      <td class="eng">${k.eng}<span class="fam">${k.fam !== k.eng ? k.fam : ""}</span></td>
+      <td class="eng">${k.eng}</td>
       <td><input class="kw-input" data-eng="${k.eng}" value="${esc(customs.get(k.eng) ?? "")}" spellcheck="false" /></td>
       <td><button class="reset" data-idx="${idx}" title="恢复默认">↺</button></td>
-    </tr>`
-  ).join("");
+    </tr>`;
+  });
+  body.innerHTML = html;
 
   body.querySelectorAll<HTMLInputElement>(".kw-input").forEach((inp) => {
     inp.addEventListener("input", () => {

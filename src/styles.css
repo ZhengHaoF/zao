@@ -234,6 +234,19 @@ thead th {
 tbody td { padding: 3px 6px; vertical-align: middle; }
 tbody tr:hover td { background: #fafbfc; }
 
+tr.grouphdr td {
+  padding: 9px 6px 3px;
+  font-size: 11px;
+  color: var(--dim);
+  letter-spacing: 0.4px;
+  border-bottom: 1px dashed var(--line-soft);
+}
+tr.grouphdr td .gnum {
+  margin-left: 5px;
+  font-family: var(--mono);
+  color: #c3c8d1;
+}
+
 .eng {
   padding-left: 6px;
   font-family: var(--mono);
