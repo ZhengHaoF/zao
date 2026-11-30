@@ -53,6 +53,9 @@ const KEYWORDS: KwDef[] = [
   { eng: "strchr", fam: "strchr", cn: "找字符", group: "系统函数", sys: true },
   { eng: "strdup", fam: "strdup", cn: "堆复制", group: "系统函数", sys: true },
   { eng: "exit", fam: "exit", cn: "退出", group: "系统函数", sys: true },
+  { eng: "getch", fam: "getch", cn: "取键", group: "系统函数", sys: true },
+  { eng: "kbhit", fam: "kbhit", cn: "有键", group: "系统函数", sys: true },
+  { eng: "system", fam: "system", cn: "清屏", group: "系统函数", sys: true },
 ];
 
 const PRESETS: { name: string; map: Record<string, string> }[] = [
@@ -73,7 +76,7 @@ const PRESETS: { name: string; map: Record<string, string> }[] = [
       printf: "曰", malloc: "索", memset: "涤", memcmp: "校", realloc: "续索",
       free: "释", memcpy: "传", strcpy: "誊", strncpy: "誊节", strcmp: "辨",
       strncmp: "辨节", strcat: "缀", strrchr: "末寻", strchr: "寻", strdup: "摹",
-      exit: "归",
+      exit: "归", getch: "受键", kbhit: "候键", system: "清屏",
     },
   },
 ];

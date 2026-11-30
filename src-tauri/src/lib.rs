@@ -89,7 +89,7 @@ fn code_of(eng: &str) -> Option<&'static str> {
     })
 }
 
-/// 27 个系统函数：源码里的英文调用名 -> 母本中的编码常量（顺序即 PE 导入表顺序，不可调换）
+/// 30 个系统函数：源码里的英文调用名 -> 母本中的编码常量（顺序即 PE 导入表顺序，不可调换）
 const SYS_FUNCS: &[(&str, &str)] = &[
     ("open", "OPEN"),
     ("read", "READ"),
@@ -118,6 +118,9 @@ const SYS_FUNCS: &[(&str, &str)] = &[
     ("strchr", "SCHR"),
     ("strdup", "SDUP"),
     ("exit", "EXIT"),
+    ("getch", "GETK"),
+    ("kbhit", "HBIT"),
+    ("system", "CLRS"),
 ];
 
 fn sys_code_of(eng: &str) -> Option<&'static str> {
