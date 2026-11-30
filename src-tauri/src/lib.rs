@@ -9,9 +9,9 @@ use tauri::Manager;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-/// 母本编译器（英文关键字版 zhi）源码与可执行文件，编译期嵌入，运行时释放
-const MOTHER_C: &[u8] = include_bytes!("../assets/zhi_en.c");
-const MOTHER_EXE: &[u8] = include_bytes!("../assets/zhi_en.exe");
+/// 母本编译器源码与可执行文件，编译期嵌入，运行时释放
+const MOTHER_C: &[u8] = include_bytes!("../assets/mother.c");
+const MOTHER_EXE: &[u8] = include_bytes!("../assets/mother.exe");
 const ANCHOR: &str = "    词元表插入系统函数(OPEN";
 const SYS_ANCHOR: &str = "词元表插入系统函数(EXIT, \"exit\");";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -313,7 +313,7 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
     let base = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let mother_dir = base.join("mother");
     fs::create_dir_all(&mother_dir).map_err(|e| e.to_string())?;
-    let mother_exe = mother_dir.join("zhi-ming.exe");
+    let mother_exe = mother_dir.join("mother.exe");
     let stale = match fs::metadata(&mother_exe) {
         Ok(m) => m.len() != MOTHER_EXE.len() as u64,
         Err(_) => true,
