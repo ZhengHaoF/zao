@@ -82,26 +82,39 @@ let currentPreset = PRESETS[0].name;
 
 // 示例里的标识符（不是关键字，只是演示用名字）：按预设换成中文/文言写法
 const IDENTS: Record<string, Record<string, string>> = {
-  中文: { Point: "点", dist: "距离", x: "横", y: "纵", a: "甲", b: "乙", dx: "横差", dy: "纵差" },
-  文言文: { Point: "点", dist: "距", x: "横", y: "纵", a: "甲", b: "乙", dx: "横差", dy: "纵差" },
+  中文: { snake: "蛇形", row: "行", col: "列", base: "基", r: "行号", c: "列号", argc: "参数个数", argv: "参数表" },
+  文言文: { snake: "蛇形", row: "行", col: "列", base: "基", r: "行号", c: "列号", argc: "参数个数", argv: "参数表" },
 };
 let identMap: Record<string, string> = IDENTS[PRESETS[0].name] ?? {};
 
-const SAMPLE = `struct Point { int x; int y; };
-
-int dist(struct Point *a, struct Point *b)
+const SAMPLE = `int snake(int row, int col)
 {
-    int dx = a->x - b->x;
-    int dy = a->y - b->y;
-    if (dx < 0)
+    int base;
+    base = row * 5;
+    if (row % 2 == 0)
     {
-        dx = -dx;
+        return base + col + 1;
     }
-    while (dy > 100)
+    return base + 5 - col;
+}
+
+int main(int argc, char **argv)
+{
+    int r;
+    int c;
+    r = 0;
+    while (r < 5)
     {
-        dy = dy / 2;
+        c = 0;
+        while (c < 5)
+        {
+            printf("%3d", snake(r, c));
+            c = c + 1;
+        }
+        printf("\\n");
+        r = r + 1;
     }
-    return dx + dy;
+    return 0;
 }
 `;
 

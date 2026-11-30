@@ -453,7 +453,7 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
         ms: t2.elapsed().as_millis() as u64,
     });
 
-    // 6. 用新语言写示例，编译 + 运行
+    // 6. 用新语言写示例，编译 + 运行：打印 5×5 蛇形矩阵
     let t3 = Instant::now();
     let w = |eng: &str| -> String {
         by_eng
@@ -461,15 +461,45 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
             .cloned()
             .unwrap_or_else(|| eng.to_string())
     };
-    let greeting = format!("你好，{} 世界！", name);
-    let demo = format!(
-        "{i} main({i} argc, {c} **argv)\r\n{{\r\n    {p}(\"{g}\");\r\n    {r} 0;\r\n}}\r\n",
-        i = w("int"),
-        c = w("char"),
-        p = w("printf"),
-        r = w("return"),
-        g = greeting
-    );
+    let demo_tpl = r#"$INT 蛇形($INT 行, $INT 列)
+{
+    $INT 基;
+    基 = 行 * 5;
+    $IF (行 % 2 == 0)
+    {
+        $RET 基 + 列 + 1;
+    }
+    $RET 基 + 5 - 列;
+}
+
+$INT main($INT 参数个数, $CHAR **参数表)
+{
+    $INT 行号;
+    $INT 列号;
+    行号 = 0;
+    $WHILE (行号 < 5)
+    {
+        列号 = 0;
+        $WHILE (列号 < 5)
+        {
+            $PRINTF("%3d", 蛇形(行号, 列号));
+            列号 = 列号 + 1;
+        }
+        $PRINTF("\n");
+        行号 = 行号 + 1;
+    }
+    $RET 0;
+}
+"#;
+    let demo = demo_tpl
+        .replace("$INT", &w("int"))
+        .replace("$CHAR", &w("char"))
+        .replace("$IF", &w("if"))
+        .replace("$WHILE", &w("while"))
+        .replace("$RET", &w("return"))
+        .replace("$PRINTF", &w("printf"))
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n");
     let demo_src = out_dir.join("demo.c");
     fs::write(&demo_src, encode_gbk(&demo)).map_err(|e| e.to_string())?;
     let demo_exe = out_dir.join("demo.exe");
@@ -495,7 +525,13 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
         detail: if demo_out.is_empty() {
             "编译成功，无输出".into()
         } else {
-            format!("输出：{}", demo_out)
+            let flat = demo_out
+                .lines()
+                .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join(" / ");
+            format!("输出：{}", flat)
         },
         ms: t3.elapsed().as_millis() as u64,
     });
