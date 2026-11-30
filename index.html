@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>造语言工作台</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark">◆</span>
+        <div class="brand-text">
+          <h1>造语言工作台</h1>
+          <p>在 zhi 的自举链路上，长出一门属于你的语言</p>
+        </div>
+      </div>
+      <div class="actions">
+        <label class="namefield">
+          <span>语言名</span>
+          <input id="langName" maxlength="24" value="我的语言" spellcheck="false" />
+        </label>
+        <button id="genBtn" class="primary">
+          <span class="spinner"></span><span class="label">生成编译器</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel sidebar">
+        <div class="panel-head">
+          <h2>关键词表</h2>
+          <span class="badge" id="wordCount">0</span>
+        </div>
+        <div class="presets" id="presets"></div>
+        <div class="table-scroll">
+          <table id="kwTable">
+            <thead>
+              <tr><th>英文原词</th><th>你的写法</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint">
+          英文原词始终保留（并集模式），所以你生成的编译器还能编译自己。
+          <br />系统函数名 <code>printf / malloc …</code> 不参与替换，它们绑定了 PE 导入表。
+        </p>
+      </aside>
+
+      <section class="panel mainpane">
+        <div class="panel-head">
+          <h2>代码对照</h2>
+          <span class="subtle">改左侧表格 → 右侧实时变</span>
+        </div>
+
+        <div class="compare">
+          <div class="pane">
+            <div class="pane-head"><span class="dot c"></span>C 源码</div>
+            <pre id="codeC"></pre>
+          </div>
+          <div class="pane">
+            <div class="pane-head"><span class="dot x"></span>你的语言</div>
+            <pre id="codeX"></pre>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tabbar" id="tabbar">
+            <button data-tab="steps" class="active">流水线</button>
+            <button data-tab="demo">示例代码</button>
+            <button data-tab="tree">语法树</button>
+            <button data-tab="ir">虚拟指令</button>
+          </div>
+          <div class="tabbody">
+            <div class="tabpane active" id="pane-steps">
+              <div class="empty">还没有生成。填好关键词表，点右上角「生成编译器」。</div>
+            </div>
+            <div class="tabpane" id="pane-demo"><pre id="demoCode">—</pre></div>
+            <div class="tabpane" id="pane-tree"><pre id="treeOut">—</pre></div>
+            <div class="tabpane" id="pane-ir"><pre id="irOut">—</pre></div>
+          </div>
+        </div>
+
+        <footer class="statusbar">
+          <span id="statusText">待生成</span>
+          <div class="right">
+            <button id="openBtn" class="ghost" disabled>打开输出目录</button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>
