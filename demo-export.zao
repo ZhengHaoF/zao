@@ -1,0 +1,252 @@
+{
+  "format": "zao/1",
+  "name": "文言四",
+  "preset": "文言文",
+  "words": [
+    {
+      "eng": "int",
+      "scope": "keyword",
+      "word": "整"
+    },
+    {
+      "eng": "char",
+      "scope": "keyword",
+      "word": "字"
+    },
+    {
+      "eng": "void",
+      "scope": "keyword",
+      "word": "无"
+    },
+    {
+      "eng": "uint8_t",
+      "scope": "keyword",
+      "word": "节8"
+    },
+    {
+      "eng": "uint16_t",
+      "scope": "keyword",
+      "word": "节16"
+    },
+    {
+      "eng": "uint32_t",
+      "scope": "keyword",
+      "word": "节32"
+    },
+    {
+      "eng": "uint64_t",
+      "scope": "keyword",
+      "word": "节64"
+    },
+    {
+      "eng": "if",
+      "scope": "keyword",
+      "word": "若"
+    },
+    {
+      "eng": "else",
+      "scope": "keyword",
+      "word": "则"
+    },
+    {
+      "eng": "while",
+      "scope": "keyword",
+      "word": "当"
+    },
+    {
+      "eng": "switch",
+      "scope": "keyword",
+      "word": "择"
+    },
+    {
+      "eng": "case",
+      "scope": "keyword",
+      "word": "支"
+    },
+    {
+      "eng": "default",
+      "scope": "keyword",
+      "word": "默"
+    },
+    {
+      "eng": "break",
+      "scope": "keyword",
+      "word": "断"
+    },
+    {
+      "eng": "goto",
+      "scope": "keyword",
+      "word": "跃"
+    },
+    {
+      "eng": "return",
+      "scope": "keyword",
+      "word": "返"
+    },
+    {
+      "eng": "sizeof",
+      "scope": "keyword",
+      "word": "量"
+    },
+    {
+      "eng": "struct",
+      "scope": "keyword",
+      "word": "构"
+    },
+    {
+      "eng": "enum",
+      "scope": "keyword",
+      "word": "象"
+    },
+    {
+      "eng": "class",
+      "scope": "keyword",
+      "word": "品"
+    },
+    {
+      "eng": "new",
+      "scope": "keyword",
+      "word": "造"
+    },
+    {
+      "eng": "extern",
+      "scope": "keyword",
+      "word": "外"
+    },
+    {
+      "eng": "open",
+      "scope": "system",
+      "word": "启"
+    },
+    {
+      "eng": "read",
+      "scope": "system",
+      "word": "阅"
+    },
+    {
+      "eng": "creat",
+      "scope": "system",
+      "word": "建"
+    },
+    {
+      "eng": "write",
+      "scope": "system",
+      "word": "书"
+    },
+    {
+      "eng": "lseek",
+      "scope": "system",
+      "word": "移"
+    },
+    {
+      "eng": "close",
+      "scope": "system",
+      "word": "合"
+    },
+    {
+      "eng": "fopen",
+      "scope": "system",
+      "word": "启卷"
+    },
+    {
+      "eng": "fwrite",
+      "scope": "system",
+      "word": "书卷"
+    },
+    {
+      "eng": "fread",
+      "scope": "system",
+      "word": "阅卷"
+    },
+    {
+      "eng": "fclose",
+      "scope": "system",
+      "word": "合卷"
+    },
+    {
+      "eng": "strlen",
+      "scope": "system",
+      "word": "度"
+    },
+    {
+      "eng": "printf",
+      "scope": "system",
+      "word": "曰"
+    },
+    {
+      "eng": "malloc",
+      "scope": "system",
+      "word": "索"
+    },
+    {
+      "eng": "memset",
+      "scope": "system",
+      "word": "涤"
+    },
+    {
+      "eng": "memcmp",
+      "scope": "system",
+      "word": "校"
+    },
+    {
+      "eng": "realloc",
+      "scope": "system",
+      "word": "续索"
+    },
+    {
+      "eng": "free",
+      "scope": "system",
+      "word": "释"
+    },
+    {
+      "eng": "memcpy",
+      "scope": "system",
+      "word": "传"
+    },
+    {
+      "eng": "strcpy",
+      "scope": "system",
+      "word": "誊"
+    },
+    {
+      "eng": "strncpy",
+      "scope": "system",
+      "word": "誊节"
+    },
+    {
+      "eng": "strcmp",
+      "scope": "system",
+      "word": "辨"
+    },
+    {
+      "eng": "strncmp",
+      "scope": "system",
+      "word": "辨节"
+    },
+    {
+      "eng": "strcat",
+      "scope": "system",
+      "word": "缀"
+    },
+    {
+      "eng": "strrchr",
+      "scope": "system",
+      "word": "末寻"
+    },
+    {
+      "eng": "strchr",
+      "scope": "system",
+      "word": "寻"
+    },
+    {
+      "eng": "strdup",
+      "scope": "system",
+      "word": "摹"
+    },
+    {
+      "eng": "exit",
+      "scope": "system",
+      "word": "归"
+    }
+  ]
+}

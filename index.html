@@ -32,7 +32,12 @@
       <aside class="panel sidebar">
         <div class="panel-head">
           <h2>关键词表</h2>
-          <span class="badge" id="wordCount">0</span>
+          <div class="head-actions">
+            <button id="newBtn" class="mini" title="清空词表，回到全英文">新建</button>
+            <button id="importBtn" class="mini" title="导入 .zao 工程文件">导入</button>
+            <button id="exportBtn" class="mini" title="把当前词表存成 .zao">导出</button>
+            <span class="badge" id="wordCount">0</span>
+          </div>
         </div>
         <div class="presets" id="presets"></div>
         <div class="kw-header-wrap">
@@ -56,6 +61,7 @@
         <p class="hint">
           英文原词始终保留（并集模式），所以你生成的编译器还能编译自己。
           <br />系统函数改的是写法，PE 导入名照旧；<code>main / 开始 / 本</code> 属于语法入口，不参与替换。
+          <br />右侧示例里的 <code>点 / 距离 / 横 / 纵</code> 是标识符（自己起的名字），不是关键字，怎么写都行。
         </p>
       </aside>
 

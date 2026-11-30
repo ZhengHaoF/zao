@@ -166,6 +166,19 @@ button {
 .panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .subtle { margin-left: auto; font-size: 11.5px; color: var(--dim); }
 
+.head-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.mini {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.mini:hover { color: var(--text); border-color: #cfd4da; background: #fafbfc; }
+.mini:active { background: #f2f5f7; }
+
 .badge {
   margin-left: auto;
   padding: 1px 8px;
@@ -176,6 +189,7 @@ button {
   border: 1px solid #d8eee0;
   font-family: var(--mono);
 }
+.head-actions .badge { margin-left: 2px; }
 
 /* ---------- 侧栏 ---------- */
 .presets {

@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -563,11 +564,104 @@ fn open_path(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// .zao 工程文件：只存词表与语言名，不含产物
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ZaoWord {
+    pub eng: String,
+    #[serde(default)]
+    pub scope: String,
+    pub word: String,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ZaoProject {
+    pub format: String,
+    pub name: String,
+    #[serde(default)]
+    pub preset: String,
+    pub words: Vec<ZaoWord>,
+}
+
+const ZAO_FORMAT: &str = "zao/1";
+
+fn sanitize_file_name(s: &str) -> String {
+    let cleaned: String = s
+        .chars()
+        .map(|c| match c {
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            _ => c,
+        })
+        .collect();
+    let t = cleaned.trim();
+    if t.is_empty() { "我的语言".to_string() } else { t.to_string() }
+}
+
+#[tauri::command]
+fn export_zao(
+    app: tauri::AppHandle,
+    name: String,
+    preset: String,
+    words: Vec<ZaoWord>,
+) -> Result<String, String> {
+    let display = if name.trim().is_empty() { "我的语言".to_string() } else { name.trim().to_string() };
+    let proj = ZaoProject {
+        format: ZAO_FORMAT.to_string(),
+        name: display.clone(),
+        preset,
+        words,
+    };
+    let json = serde_json::to_string_pretty(&proj).map_err(|e| format!("序列化失败：{e}"))?;
+
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("造语言工程", &["zao"])
+        .set_file_name(format!("{}.zao", sanitize_file_name(&display)))
+        .blocking_save_file();
+
+    let Some(fp) = picked else {
+        return Ok(String::new());
+    };
+    let path = fp.into_path().map_err(|e| format!("路径无效：{e}"))?;
+    fs::write(&path, json).map_err(|e| format!("写入失败：{e}"))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn import_zao(app: tauri::AppHandle) -> Result<Option<ZaoProject>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("造语言工程", &["zao"])
+        .blocking_pick_file();
+
+    let Some(fp) = picked else {
+        return Ok(None);
+    };
+    let path = fp.into_path().map_err(|e| format!("路径无效：{e}"))?;
+    let text = fs::read_to_string(&path).map_err(|e| format!("读取失败：{e}"))?;
+    let proj: ZaoProject = serde_json::from_str(&text)
+        .map_err(|_| "不是有效的 .zao 工程文件（JSON 解析失败）".to_string())?;
+    if proj.format != ZAO_FORMAT {
+        return Err(format!(
+            "工程格式是「{}」，当前版本只认「{}」，可能是更新版本创建的",
+            proj.format, ZAO_FORMAT
+        ));
+    }
+    Ok(Some(proj))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![generate, open_path])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            generate,
+            open_path,
+            export_zao,
+            import_zao
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

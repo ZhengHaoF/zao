@@ -57,7 +57,7 @@ const KEYWORDS: KwDef[] = [
 
 const PRESETS: { name: string; map: Record<string, string> }[] = [
   {
-    name: "中文（推荐）",
+    name: "中文",
     map: Object.fromEntries(KEYWORDS.map((k) => [k.eng, k.cn])),
   },
   {
@@ -68,10 +68,24 @@ const PRESETS: { name: string; map: Record<string, string> }[] = [
       switch: "择", case: "支", default: "默", break: "断", goto: "跃",
       return: "返", sizeof: "量", struct: "构", enum: "象", class: "品",
       new: "造", extern: "外",
+      open: "启", read: "阅", creat: "建", write: "书", lseek: "移", close: "合",
+      fopen: "启卷", fwrite: "书卷", fread: "阅卷", fclose: "合卷", strlen: "度",
+      printf: "曰", malloc: "索", memset: "涤", memcmp: "校", realloc: "续索",
+      free: "释", memcpy: "传", strcpy: "誊", strncpy: "誊节", strcmp: "辨",
+      strncmp: "辨节", strcat: "缀", strrchr: "末寻", strchr: "寻", strdup: "摹",
+      exit: "归",
     },
   },
-  { name: "全英文", map: Object.fromEntries(KEYWORDS.map((k) => [k.eng, k.eng])) },
 ];
+
+let currentPreset = PRESETS[0].name;
+
+// 示例里的标识符（不是关键字，只是演示用名字）：按预设换成中文/文言写法
+const IDENTS: Record<string, Record<string, string>> = {
+  中文: { Point: "点", dist: "距离", x: "横", y: "纵", a: "甲", b: "乙", dx: "横差", dy: "纵差" },
+  文言文: { Point: "点", dist: "距", x: "横", y: "纵", a: "甲", b: "乙", dx: "横差", dy: "纵差" },
+};
+let identMap: Record<string, string> = IDENTS[PRESETS[0].name] ?? {};
 
 const SAMPLE = `struct Point { int x; int y; };
 
@@ -173,6 +187,7 @@ function tokenize(src: string): Tok[] {
 
 function renderPanes(): void {
   const toks = tokenize(SAMPLE);
+  const imap = identMap;
   let left = "";
   let right = "";
   for (const t of toks) {
@@ -191,6 +206,9 @@ function renderPanes(): void {
     } else if (t.kind === "com") {
       left += `<span class="tok-com">${text}</span>`;
       right += `<span class="tok-com">${text}</span>`;
+    } else if (t.kind === "id") {
+      left += text;
+      right += esc(imap[t.text] ?? t.text);
     } else {
       left += text;
       right += text;
@@ -237,7 +255,7 @@ function buildTable(): void {
     html += `
     <tr>
       <td class="eng">${k.eng}</td>
-      <td><input class="kw-input" data-eng="${k.eng}" value="${esc(customs.get(k.eng) ?? "")}" spellcheck="false" /></td>
+      <td><input class="kw-input" data-eng="${k.eng}" placeholder="${esc(k.eng)}" value="${esc(customs.get(k.eng) ?? "")}" spellcheck="false" /></td>
       <td><button class="reset" data-idx="${idx}" title="恢复默认">↺</button></td>
     </tr>`;
   });
@@ -246,6 +264,7 @@ function buildTable(): void {
   body.querySelectorAll<HTMLInputElement>(".kw-input").forEach((inp) => {
     inp.addEventListener("input", () => {
       customs.set(inp.dataset.eng ?? "", inp.value);
+      markCustomPreset();
       renderPanes();
       refreshCount();
     });
@@ -265,21 +284,93 @@ function buildTable(): void {
 function buildPresets(): void {
   const host = el("#presets");
   host.innerHTML = PRESETS.map(
-    (p, i) => `<button class="preset${i === 0 ? " active" : ""}" data-i="${i}">${p.name}</button>`
+    (p, i) => `<button class="preset${p.name === currentPreset ? " active" : ""}" data-i="${i}">${p.name}</button>`
   ).join("");
   host.querySelectorAll<HTMLButtonElement>(".preset").forEach((btn) => {
     btn.addEventListener("click", () => {
       host.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const preset = PRESETS[Number(btn.dataset.i)];
+      currentPreset = preset.name;
+      identMap = IDENTS[preset.name] ?? {};
       for (const k of KEYWORDS) {
-        customs.set(k.eng, preset.map[k.eng] ?? k.eng);
+        customs.set(k.eng, preset.map[k.eng] ?? "");
       }
       buildTable();
       renderPanes();
       refreshCount();
     });
   });
+}
+
+function markCustomPreset(): void {
+  currentPreset = "自定义";
+  document.querySelectorAll("#presets .preset").forEach((b) => b.classList.remove("active"));
+}
+
+function flash(text: string, kind: "ok" | "bad" | ""): void {
+  el("#statusText").textContent = text;
+  el(".statusbar").classList.remove("ok", "bad");
+  if (kind) el(".statusbar").classList.add(kind);
+}
+
+type ZaoWord = { eng: string; scope: string; word: string };
+type ZaoProject = { format: string; name: string; preset: string; words: ZaoWord[] };
+
+async function exportZao(): Promise<void> {
+  const name = el<HTMLInputElement>("#langName").value.trim() || "我的语言";
+  const words: ZaoWord[] = KEYWORDS.map((k) => ({
+    eng: k.eng,
+    scope: k.sys ? "system" : "keyword",
+    word: (customs.get(k.eng) ?? "").trim() || k.eng,
+  }));
+  try {
+    const saved = await invoke<string>("export_zao", { name, preset: currentPreset, words });
+    if (saved) flash(`已导出：${saved}`, "ok");
+  } catch (e) {
+    flash(String(e), "bad");
+  }
+}
+
+async function importZao(): Promise<void> {
+  try {
+    const proj = await invoke<ZaoProject | null>("import_zao");
+    if (!proj) return;
+    let applied = 0;
+    const unknown: string[] = [];
+    const byEng = new Map(KEYWORDS.map((k) => [k.eng, k]));
+    for (const w of proj.words) {
+      if (!byEng.has(w.eng)) {
+        unknown.push(w.eng);
+        continue;
+      }
+      customs.set(w.eng, (w.word ?? "").trim());
+      applied++;
+    }
+    el<HTMLInputElement>("#langName").value = proj.name || "我的语言";
+    currentPreset = PRESETS.some((p) => p.name === proj.preset) ? proj.preset : "自定义";
+    identMap = IDENTS[currentPreset] ?? {};
+    buildPresets();
+    buildTable();
+    renderPanes();
+    refreshCount();
+    const tail = unknown.length ? `，${unknown.length} 项当前版本不认识（已跳过）` : "";
+    flash(`已导入「${proj.name}」：${applied} 项${tail}`, unknown.length ? "bad" : "ok");
+  } catch (e) {
+    flash(String(e), "bad");
+  }
+}
+
+function newProject(): void {
+  for (const k of KEYWORDS) customs.set(k.eng, "");
+  el<HTMLInputElement>("#langName").value = "我的语言";
+  currentPreset = "自定义";
+  identMap = {};
+  buildPresets();
+  buildTable();
+  renderPanes();
+  refreshCount();
+  flash("已新建空白语言：词表全英文，按需逐项改写", "ok");
 }
 
 type Step = { name: string; ok: boolean; detail: string; ms: number };
@@ -384,6 +475,10 @@ window.addEventListener("DOMContentLoaded", () => {
   el<HTMLButtonElement>("#genBtn").addEventListener("click", () => {
     void generate();
   });
+
+  el<HTMLButtonElement>("#newBtn").addEventListener("click", newProject);
+  el<HTMLButtonElement>("#importBtn").addEventListener("click", () => void importZao());
+  el<HTMLButtonElement>("#exportBtn").addEventListener("click", () => void exportZao());
 
   el<HTMLButtonElement>("#openBtn").addEventListener("click", () => {
     if (lastOutDir) void invoke("open_path", { path: lastOutDir });
