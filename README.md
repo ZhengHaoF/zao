@@ -77,6 +77,35 @@
 
 真正不能动的是三样：`main` / `开始`（入口 token）、`本`（自引用），以及导入名数组里那 30 个硬编码的 DLL 导出名——那是 `_open`…`exit` 的 CRT 名字，改了链接器就找不到。
 
+## 母本从哪来
+
+`assets/mother.c` 不是从零写的，也不是直接搬别人的二进制：它是**知语言**（`gitee.com/zhiyuyan/zhi`，作者位中原，木兰 PSL-2.0）的源码，我们对它改了 **24 行**——给词法表、导入表、虚拟机加了 `getch` / `kbhit` / `system` 三个控制台函数。其余 5463 行（词法、语法、符号表、作用域、IR、PE 链接器、自举机制）都是上游的实现。
+
+构建链可复现，`mother\build.ps1` 一键跑完并逐级校验哈希：
+
+| 级 | 产物 | 大小 | SHA256 前 16 位 |
+| --- | --- | --- | --- |
+| 0 | `stage0_zhien.exe`：上游 `zhi.c` → `conv_zhi_en.py` 转英文关键字 → MSVC x86 编译 | 198656 | `B573C55E0EF782D8` |
+| 1 | `zhi_self.exe`：第 0 级编译 `zhi_en.c` | 200704 | `D3B4DDE7C0487817` |
+| 2 | `stage0_mother.exe`：同一套 MSVC 参数编译母本 `mother.c` | 206848 | `13091E955C36B4BA` |
+| 3 | `mother.exe`：第 2 级编译 `mother.c` | 201216 | `F0AF7114B69233A2` |
+| 4 | `mother_check.exe`：第 3 级再编译 `mother.c`（自举） | 201216 | `F0AF7114B69233A2` |
+
+三条能自证的结论：
+
+1. 第 1 级与上游发布的 `构建\zhi.exe` **哈希完全相同**——我们自己从源码构建出来的第一版，和上游二进制逐字节等价；
+2. 第 3 级与工程在用的 `assets\mother.exe` **哈希完全相同**——嵌入的母本可以从源码一级一级造出来，不是「大概是同一个东西」；
+3. 第 3、4 级哈希相同——母本自举收敛，之后每代不再变化。
+
+```powershell
+powershell -File mother\build.ps1            # 全量构建 + 校验（需要 Python 3 + VS BuildTools）
+powershell -File mother\build.ps1 -VerifyOnly # 只核对哈希
+```
+
+因为第 2 级走的是外部 C 编译器，**不依赖上一代母本能不能看懂新语法**——这也正是当初加 `getch` 时必须「stage A → stage B」两步引导的原因。细节见 `mother/说明.md`。
+
+生成时还会把母本 `main()` 里的版本文案改写成这门语言自己的：项目名用你填的语言名、版本 `1.0`，并保留一行母本署名（`母本：知语言 0.0.8 · (C) 位中原 · MulanPSL-2.0`）——许可证要求保留版权声明，署名可以合并，但不能抹掉。
+
 ## 已验证
 
 - 「中文」预设：9 个新关键字 + 30 个系统函数别名 → 202752 字节 → 自举逐字节一致 → 示例用 `打印` 输出贪吃蛇棋面正常，且 `demo.exe` 的导入名仍是 `printf`
@@ -100,7 +129,7 @@ npm run tauri build -- --no-bundle   # 出 exe：src-tauri/target/release/langge
 
 ## 许可
 
-编译器母本沿用上游开源项目的木兰宽松许可证第 2 版（PSL-2.0），全文见 `LICENSE-UPSTREAM.txt`。本项目对其的改动仅为：把源码关键词转成英文、并在生成时追加用户词表。
+编译器母本来自知语言（`gitee.com/zhiyuyan/zhi`，作者位中原），沿用木兰宽松许可证第 2 版（PSL-2.0），全文见 `LICENSE-UPSTREAM.txt`。我们对母本源码的改动只有 24 行（三个控制台函数），构建方式见上面的「母本从哪来」。
 
 
 ## 玩一局：控制台贪吃蛇

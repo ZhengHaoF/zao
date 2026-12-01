@@ -231,6 +231,9 @@ int main(int 参数个数, char **参数表)
 
 const C_KW = new Set(KEYWORDS.map((k) => k.eng));
 
+// 母本里这两个函数的原词带下划线，表里对外叫 getch / kbhit
+const KW_ALIAS: Record<string, string> = { _getch: "getch", _kbhit: "kbhit" };
+
 const customs = new Map<string, string>();
 let lastName = "";
 let lastOutDir = "";
@@ -332,7 +335,13 @@ function renderPanes(): void {
       right += `<span class="tok-com">${text}</span>`;
     } else if (t.kind === "id") {
       left += text;
-      right += esc(imap[t.text] ?? t.text);
+      const canon = KW_ALIAS[t.text];
+      if (canon) {
+        const custom = customs.get(canon);
+        right += esc(custom && custom !== canon ? custom : t.text);
+      } else {
+        right += esc(imap[t.text] ?? t.text);
+      }
     } else {
       left += text;
       right += text;
@@ -340,6 +349,24 @@ function renderPanes(): void {
   }
   el<HTMLPreElement>("#codeC").innerHTML = left;
   el<HTMLPreElement>("#codeX").innerHTML = right;
+}
+
+/**
+ * 左右两栏是同一份代码，行数一一对应：
+ * 竖向 1:1 跟随（第 N 行永远对齐），横向按可滚动比例对齐（两栏内容宽度不同）。
+ */
+function bindScrollSync(): void {
+  const left = el<HTMLPreElement>("#codeC");
+  const right = el<HTMLPreElement>("#codeX");
+  const follow = (from: HTMLPreElement, to: HTMLPreElement): void => {
+    if (to.scrollTop !== from.scrollTop) to.scrollTop = from.scrollTop;
+    const fromMax = from.scrollWidth - from.clientWidth;
+    const toMax = to.scrollWidth - to.clientWidth;
+    const target = fromMax > 0 && toMax > 0 ? Math.round((from.scrollLeft / fromMax) * toMax) : 0;
+    if (Math.abs(to.scrollLeft - target) > 2) to.scrollLeft = target;
+  };
+  left.addEventListener("scroll", () => follow(left, right), { passive: true });
+  right.addEventListener("scroll", () => follow(right, left), { passive: true });
 }
 
 function refreshCount(): void {
@@ -594,6 +621,7 @@ window.addEventListener("DOMContentLoaded", () => {
   buildPresets();
   buildTable();
   renderPanes();
+  bindScrollSync();
   refreshCount();
 
   el<HTMLButtonElement>("#genBtn").addEventListener("click", () => {

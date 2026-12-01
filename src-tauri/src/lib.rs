@@ -144,6 +144,8 @@ fn used_family(word: &str) -> Option<String> {
         Some(family(c).to_string())
     } else if SYS_FUNCS.iter().any(|(n, _)| *n == word) {
         Some(format!("fn:{}", word))
+    } else if let Some((_, canon)) = SYS_ENG_ALIASES.iter().find(|(w, _)| *w == word) {
+        Some(format!("fn:{}", canon))
     } else {
         None
     }
@@ -217,8 +219,13 @@ const RESERVED: &[&str] = &[
     "main", "开始", "本", "printf", "malloc", "free", "memset", "memcmp", "memcpy", "realloc",
     "fopen", "fwrite", "fread", "fclose", "strlen", "strcpy", "strncpy", "strcmp", "strncmp",
     "strcat", "strrchr", "strchr", "strdup", "exit", "open", "read", "creat", "write", "lseek",
-    "close",
+    "close", "_getch", "_kbhit",
 ];
+
+/// 母本里这两个系统函数注册的原词带下划线（`_getch` / `_kbhit`），
+/// 表里对外叫 `getch` / `kbhit`。带下划线的拼写同样不能被占用，
+/// 否则两个 token 会抢同一个词。
+const SYS_ENG_ALIASES: &[(&str, &str)] = &[("_getch", "getch"), ("_kbhit", "kbhit")];
 
 fn validate_word(w: &str) -> Result<(), String> {
     if w.is_empty() {
@@ -270,8 +277,17 @@ fn run_tool(exe: &Path, args: &[String], cwd: &Path) -> Result<(i32, String), St
     Ok((out.status.code().unwrap_or(-1), txt))
 }
 
+/// 生成要连起好几次子进程（几百毫秒到数秒），必须离开主线程跑：
+/// 同步 command 会占住主线程，界面卡住、转圈动画也停。
+/// 所以这里只做转发，真正的流水线在阻塞线程池里执行。
 #[tauri::command]
-fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
+async fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
+    tauri::async_runtime::spawn_blocking(move || generate_pipeline(app, req))
+        .await
+        .map_err(|e| format!("生成任务异常中断：{e}"))?
+}
+
+fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
     let name = req.name.trim().to_string();
     if name.is_empty() {
         return Err("先给语言起个名字".into());
@@ -367,6 +383,31 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
         src.insert_str(fend, &fn_insert);
     }
 
+    // 版本文案改成「这门语言自己的」：名字用你填的，署名行保留母本出处
+    // （母本源码里 main() 的这四行是字符串常量，词表替换碰不到，只能在这里改写）
+    let safe_name: String = name.chars().filter(|c| *c != '"' && *c != '\\').collect();
+    let mut rebranded = 0usize;
+    for (from, to) in [
+        (
+            "全_项目名称 = \"知语言\";",
+            format!("全_项目名称 = \"{}\";", safe_name),
+        ),
+        ("全_版本号 = \"0.0.8\";", "全_版本号 = \"1.0\";".to_string()),
+        (
+            "全_版权 = \"版权 (C) 2026-现在 位中原\";",
+            "全_版权 = \"由造语言工作台生成\";".to_string(),
+        ),
+        (
+            "\"项目地址：https://gitee.com/zhiyuyan/zhi.git \\n\"",
+            "\"母本：知语言 0.0.8 · (C) 位中原 · MulanPSL-2.0\\n\"".to_string(),
+        ),
+    ] {
+        if src.contains(from) {
+            src = src.replace(from, &to);
+            rebranded += 1;
+        }
+    }
+
     let src_path = out_dir.join("lang_src.c");
     fs::write(&src_path, encode_gbk(&src)).map_err(|e| e.to_string())?;
     let kw_count = words.iter().filter(|(s, _, _)| !*s).count();
@@ -375,10 +416,15 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
         name: "① 写入关键词表".into(),
         ok: true,
         detail: format!(
-            "关键字 {} · 系统函数 {} · 源码 {} KB",
+            "关键字 {} · 系统函数 {} · 源码 {} KB{}",
             kw_count,
             fn_count,
-            src.len() / 1024
+            src.len() / 1024,
+            if rebranded == 4 {
+                String::new()
+            } else {
+                format!(" · 横幅仅替换 {}/4", rebranded)
+            }
         ),
         ms: t0.elapsed().as_millis() as u64,
     });
@@ -459,10 +505,15 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
     // 6. 用新语言写示例，编译 + 运行：打印 5×5 蛇形矩阵
     let t3 = Instant::now();
     let w = |eng: &str| -> String {
-        by_eng
-            .get(eng)
-            .cloned()
-            .unwrap_or_else(|| eng.to_string())
+        // getch / kbhit 在母本里注册的原词带下划线，没自定义时得用它俩，
+        // 否则模板里写 "kbhit()" 会直接编译失败。
+        by_eng.get(eng).cloned().unwrap_or_else(|| {
+            SYS_ENG_ALIASES
+                .iter()
+                .find(|(_, canon)| *canon == eng)
+                .map(|(registered, _)| registered.to_string())
+                .unwrap_or_else(|| eng.to_string())
+        })
     };
     let demo_tpl = r##"$INT *蛇;
 $INT 长;
@@ -545,12 +596,12 @@ $INT main($INT 参数个数, $CHAR **参数表)
         $IF (自动 == 0) { 画(); }
         $IF (自动 == 0) { 计数 = 0; $WHILE (计数 < 600000) { 计数 = 计数 + 1; } }
         $IF (自动) { 帧 = 帧 + 1; $IF (帧 > 24) { 活 = 0; } $IF (帧 % 4 == 0) { 方向 = (方向 + 1) % 4; } }
-        $WHILE (_kbhit())
+        $WHILE ($KBHIT())
         {
-            键 = _getch();
+            键 = $GETCH();
             $IF (键 == 224)
             {
-                键 = _getch();
+                键 = $GETCH();
                 $IF (键 == 72) { 方向 = 3; }
                 $IF (键 == 80) { 方向 = 1; }
                 $IF (键 == 75) { 方向 = 2; }
