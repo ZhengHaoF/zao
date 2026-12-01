@@ -90,36 +90,144 @@ const IDENTS: Record<string, Record<string, string>> = {
 };
 let identMap: Record<string, string> = IDENTS[PRESETS[0].name] ?? {};
 
-const SAMPLE = `int snake(int row, int col)
+const SAMPLE = `int *蛇;
+int 长;
+int 得分;
+int 方向;
+int 食物;
+int 活;
+int 宽;
+int 高;
+int 自动;
+int 帧;
+
+void 放食物()
 {
-    int base;
-    base = row * 5;
-    if (row % 2 == 0)
+    int k;
+    int 撞;
+    食物 = (食物 * 7 + 13) % (宽 * 高);
+    撞 = 1;
+    while (撞)
     {
-        return base + col + 1;
+        撞 = 0;
+        k = 0;
+        while (k < 长) { if (蛇[k] == 食物) { 撞 = 1; } k = k + 1; }
+        if (撞) { 食物 = (食物 + 1) % (宽 * 高); }
     }
-    return base + 5 - col;
 }
 
-int main(int argc, char **argv)
+void 画()
 {
-    int r;
-    int c;
-    r = 0;
-    while (r < 5)
+    int 行;
+    int 列;
+    int k;
+    int 格;
+    int 是;
+    行 = 0;
+    while (行 < 高)
     {
-        c = 0;
-        while (c < 5)
+        printf("|");
+        列 = 0;
+        while (列 < 宽)
         {
-            printf("%3d", snake(r, c));
-            c = c + 1;
+            格 = 行 * 宽 + 列;
+            是 = 0;
+            k = 0;
+            while (k < 长) { if (蛇[k] == 格) { 是 = 1; } k = k + 1; }
+            if (是) { printf("#"); }
+            else { if (格 == 食物) { printf("*"); } else { printf(" "); } }
+            列 = 列 + 1;
         }
-        printf("\\n");
-        r = r + 1;
+        printf("|\\n");
+        行 = 行 + 1;
     }
-    return 0;
+    printf("得分 %d  长度 %d   方向键/WASD 移动, Q 退出\\n", 得分, 长);
 }
-`;
+
+int main(int 参数个数, char **参数表)
+{
+    int k;
+    int 键;
+    int 头;
+    int 行;
+    int 列;
+    int 新头;
+    int 计数;
+    宽 = 16;
+    高 = 12;
+    蛇 = (int *)malloc(1600);
+    长 = 3;
+    得分 = 0;
+    方向 = 0;
+    食物 = 60;
+    活 = 1;
+    自动 = 0;
+    帧 = 0;
+    if (参数个数 > 1) { 自动 = 1; }
+    蛇[0] = 34; 蛇[1] = 33; 蛇[2] = 32;
+    system("cls");
+    while (活)
+    {
+        if (自动 == 0) { 画(); }
+        if (自动 == 0) { 计数 = 0; while (计数 < 600000) { 计数 = 计数 + 1; } }
+        if (自动) { 帧 = 帧 + 1; if (帧 > 24) { 活 = 0; } if (帧 % 4 == 0) { 方向 = (方向 + 1) % 4; } }
+        while (_kbhit())
+        {
+            键 = _getch();
+            if (键 == 224)
+            {
+                键 = _getch();
+                if (键 == 72) { 方向 = 3; }
+                if (键 == 80) { 方向 = 1; }
+                if (键 == 75) { 方向 = 2; }
+                if (键 == 77) { 方向 = 0; }
+            }
+            else
+            {
+                if (键 == 119) { 方向 = 3; }
+                if (键 == 115) { 方向 = 1; }
+                if (键 == 97) { 方向 = 2; }
+                if (键 == 100) { 方向 = 0; }
+                if (键 == 113) { 活 = 0; }
+            }
+        }
+        if (活)
+        {
+            头 = 蛇[0];
+            行 = 头 / 宽;
+            列 = 头 % 宽;
+            if (方向 == 0) { 列 = 列 + 1; }
+            if (方向 == 1) { 行 = 行 + 1; }
+            if (方向 == 2) { 列 = 列 - 1; }
+            if (方向 == 3) { 行 = 行 - 1; }
+            if (行 < 0) { 活 = 0; }
+            else { if (行 >= 高) { 活 = 0; } }
+            if (列 < 0) { 活 = 0; }
+            else { if (列 >= 宽) { 活 = 0; } }
+            if (活)
+            {
+                新头 = 行 * 宽 + 列;
+                k = 0;
+                while (k < 长)
+                {
+                    if (蛇[k] == 新头) { 活 = 0; }
+                    k = k + 1;
+                }
+                if (活)
+                {
+                    if (新头 == 食物) { 长 = 长 + 1; 得分 = 得分 + 1; 放食物(); }
+                    k = 长 - 1;
+                    while (k > 0) { 蛇[k] = 蛇[k - 1]; k = k - 1; }
+                    蛇[0] = 新头;
+                }
+            }
+        }
+        if (自动 == 0) { system("cls"); }
+    }
+    画();
+    printf("游戏结束, 得分 %d, 长度 %d\\n", 得分, 长);
+    return 0;
+}`;
 
 const C_KW = new Set(KEYWORDS.map((k) => k.eng));
 

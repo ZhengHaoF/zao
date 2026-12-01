@@ -464,45 +464,183 @@ fn generate(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, String> {
             .cloned()
             .unwrap_or_else(|| eng.to_string())
     };
-    let demo_tpl = r#"$INT 蛇形($INT 行, $INT 列)
+    let demo_tpl = r##"$INT *蛇;
+$INT 长;
+$INT 得分;
+$INT 方向;
+$INT 食物;
+$INT 活;
+$INT 宽;
+$INT 高;
+$INT 自动;
+$INT 帧;
+
+$VOID 放食物()
 {
-    $INT 基;
-    基 = 行 * 5;
-    $IF (行 % 2 == 0)
+    $INT k;
+    $INT 撞;
+    食物 = (食物 * 7 + 13) % (宽 * 高);
+    撞 = 1;
+    $WHILE (撞)
     {
-        $RET 基 + 列 + 1;
+        撞 = 0;
+        k = 0;
+        $WHILE (k < 长) { $IF (蛇[k] == 食物) { 撞 = 1; } k = k + 1; }
+        $IF (撞) { 食物 = (食物 + 1) % (宽 * 高); }
     }
-    $RET 基 + 5 - 列;
+}
+
+$VOID 画()
+{
+    $INT 行;
+    $INT 列;
+    $INT k;
+    $INT 格;
+    $INT 是;
+    行 = 0;
+    $WHILE (行 < 高)
+    {
+        $PRINTF("|");
+        列 = 0;
+        $WHILE (列 < 宽)
+        {
+            格 = 行 * 宽 + 列;
+            是 = 0;
+            k = 0;
+            $WHILE (k < 长) { $IF (蛇[k] == 格) { 是 = 1; } k = k + 1; }
+            $IF (是) { $PRINTF("#"); }
+            $ELSE { $IF (格 == 食物) { $PRINTF("*"); } $ELSE { $PRINTF(" "); } }
+            列 = 列 + 1;
+        }
+        $PRINTF("|\n");
+        行 = 行 + 1;
+    }
+    $PRINTF("得分 %d  长度 %d   方向键/WASD 移动, Q 退出\n", 得分, 长);
 }
 
 $INT main($INT 参数个数, $CHAR **参数表)
 {
-    $INT 行号;
-    $INT 列号;
-    行号 = 0;
-    $WHILE (行号 < 5)
+    $INT k;
+    $INT 键;
+    $INT 头;
+    $INT 行;
+    $INT 列;
+    $INT 新头;
+    $INT 计数;
+    宽 = 16;
+    高 = 12;
+    蛇 = ($INT *)$MALLOC(1600);
+    长 = 3;
+    得分 = 0;
+    方向 = 0;
+    食物 = 60;
+    活 = 1;
+    自动 = 0;
+    帧 = 0;
+    $IF (参数个数 > 1) { 自动 = 1; }
+    蛇[0] = 34; 蛇[1] = 33; 蛇[2] = 32;
+    $SYSTEM("cls");
+    $WHILE (活)
     {
-        列号 = 0;
-        $WHILE (列号 < 5)
+        $IF (自动 == 0) { 画(); }
+        $IF (自动 == 0) { 计数 = 0; $WHILE (计数 < 600000) { 计数 = 计数 + 1; } }
+        $IF (自动) { 帧 = 帧 + 1; $IF (帧 > 24) { 活 = 0; } $IF (帧 % 4 == 0) { 方向 = (方向 + 1) % 4; } }
+        $WHILE (_kbhit())
         {
-            $PRINTF("%3d", 蛇形(行号, 列号));
-            列号 = 列号 + 1;
+            键 = _getch();
+            $IF (键 == 224)
+            {
+                键 = _getch();
+                $IF (键 == 72) { 方向 = 3; }
+                $IF (键 == 80) { 方向 = 1; }
+                $IF (键 == 75) { 方向 = 2; }
+                $IF (键 == 77) { 方向 = 0; }
+            }
+            $ELSE
+            {
+                $IF (键 == 119) { 方向 = 3; }
+                $IF (键 == 115) { 方向 = 1; }
+                $IF (键 == 97) { 方向 = 2; }
+                $IF (键 == 100) { 方向 = 0; }
+                $IF (键 == 113) { 活 = 0; }
+            }
         }
-        $PRINTF("\n");
-        行号 = 行号 + 1;
+        $IF (活)
+        {
+            头 = 蛇[0];
+            行 = 头 / 宽;
+            列 = 头 % 宽;
+            $IF (方向 == 0) { 列 = 列 + 1; }
+            $IF (方向 == 1) { 行 = 行 + 1; }
+            $IF (方向 == 2) { 列 = 列 - 1; }
+            $IF (方向 == 3) { 行 = 行 - 1; }
+            $IF (行 < 0) { 活 = 0; }
+            $ELSE { $IF (行 >= 高) { 活 = 0; } }
+            $IF (列 < 0) { 活 = 0; }
+            $ELSE { $IF (列 >= 宽) { 活 = 0; } }
+            $IF (活)
+            {
+                新头 = 行 * 宽 + 列;
+                k = 0;
+                $WHILE (k < 长)
+                {
+                    $IF (蛇[k] == 新头) { 活 = 0; }
+                    k = k + 1;
+                }
+                $IF (活)
+                {
+                    $IF (新头 == 食物) { 长 = 长 + 1; 得分 = 得分 + 1; 放食物(); }
+                    k = 长 - 1;
+                    $WHILE (k > 0) { 蛇[k] = 蛇[k - 1]; k = k - 1; }
+                    蛇[0] = 新头;
+                }
+            }
+        }
+        $IF (自动 == 0) { $SYSTEM("cls"); }
     }
-    $RET 0;
-}
-"#;
+    画();
+    $PRINTF("游戏结束, 得分 %d, 长度 %d\n", 得分, 长);
+    $RETURN 0;
+}"##;
     let demo = demo_tpl
         .replace("$INT", &w("int"))
         .replace("$CHAR", &w("char"))
         .replace("$IF", &w("if"))
         .replace("$WHILE", &w("while"))
-        .replace("$RET", &w("return"))
+        .replace("$RETURN", &w("return"))
         .replace("$PRINTF", &w("printf"))
+        .replace("$VOID", &w("void"))
+        .replace("$ELSE", &w("else"))
+        .replace("$MALLOC", &w("malloc"))
+        .replace("$GETCH", &w("getch"))
+        .replace("$KBHIT", &w("kbhit"))
+        .replace("$SYSTEM", &w("system"))
         .replace("\r\n", "\n")
         .replace('\n', "\r\n");
+    let trace_tpl = r##"$INT *蛇;
+$INT main()
+{
+    $INT i;
+    蛇 = ($INT *)$MALLOC(12);
+    蛇[0] = 34; 蛇[1] = 33; 蛇[2] = 32;
+    i = 0;
+    $WHILE (i < 3)
+    {
+        $PRINTF("%d,%d\n", 蛇[i] / 16, 蛇[i] % 16);
+        i = i + 1;
+    }
+    $RETURN 0;
+}"##;
+    let trace = trace_tpl
+        .replace("$INT", &w("int"))
+        .replace("$MALLOC", &w("malloc"))
+        .replace("$WHILE", &w("while"))
+        .replace("$PRINTF", &w("printf"))
+        .replace("$RETURN", &w("return"))
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n");
+    let trace_src = out_dir.join("trace.c");
+    fs::write(&trace_src, encode_gbk(&trace)).map_err(|e| e.to_string())?;
     let demo_src = out_dir.join("demo.c");
     fs::write(&demo_src, encode_gbk(&demo)).map_err(|e| e.to_string())?;
     let demo_exe = out_dir.join("demo.exe");
@@ -519,7 +657,7 @@ $INT main($INT 参数个数, $CHAR **参数表)
     )?;
     let mut demo_out = String::new();
     if code3 == 0 && demo_exe.exists() {
-        let (_c, out) = run_tool(&demo_exe, &[], &out_dir)?;
+        let (_c, out) = run_tool(&demo_exe, &["auto".into()], &out_dir)?;
         demo_out = out.trim().to_string();
     }
     steps.push(Step {
@@ -527,6 +665,8 @@ $INT main($INT 参数个数, $CHAR **参数表)
         ok: code3 == 0,
         detail: if demo_out.is_empty() {
             "编译成功，无输出".into()
+        } else if demo_out.lines().count() > 8 {
+            format!("输出 {} 行棋面，见「示例代码」标签", demo_out.lines().count())
         } else {
             let flat = demo_out
                 .lines()
@@ -542,13 +682,13 @@ $INT main($INT 参数个数, $CHAR **参数表)
     // 7. 抓语法树与虚拟指令（顺便展示编译过程）
     let (_ca, tree) = run_tool(
         &exe_path,
-        &["-a".into(), demo_src.to_string_lossy().into_owned()],
+        &["-a".into(), trace_src.to_string_lossy().into_owned()],
         &out_dir,
     )
     .unwrap_or((0, String::new()));
     let (_cd, ir) = run_tool(
         &exe_path,
-        &["-d".into(), demo_src.to_string_lossy().into_owned()],
+        &["-d".into(), trace_src.to_string_lossy().into_owned()],
         &out_dir,
     )
     .unwrap_or((0, String::new()));
