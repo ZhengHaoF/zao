@@ -1,140 +1,145 @@
-/****************************************************************************************************
- * 项目：知语言编译器
- * 版权 (C) 2026-现在 位中原
- * 描述：支持全中文编程。实现无限级自举，多前端 - 统一 IR - 多后端解耦架构，可做代码生成优化。
+/*
+ * Zao compiler seed (mother).
  *
- ****************************************************************************************************/
-enum 常量定义
-{
-    文件尾 = -1,
-    标识符最大长度 = 256
-};
-enum 标识符类型
-{
-    标识类型_数字 = 128,
-    标识类型_函数,
-    标识类型_系统,
-    标识类型_全局,
-    标识类型_局部,
-    标识类型_标识符,
-    标识类型_数组,
-};
-enum 关键词编码
-{
-    词元_整数 = 256,
-    词元_int,
-    词元_字符,
-    词元_char,
-    词元_无整8,
-    词元_uint8,
-    词元_无整16,
-    词元_uint16,
-    词元_无整32,
-    词元_uint32,
-    词元_无整64,
-    词元_uint64,
-    词元_枚举,
-    词元_enum,
-    词元_结构,
-    词元_struct,
+ * A self-hosting compiler for the Zao language. It reads Zao source, builds
+ * an AST, emits position independent IR and links 32-bit Win32 PE files.
+ * The source is pure ASCII (UTF-8 compatible) and compiles itself to a
+ * byte identical binary.
+ *
+ * Copyright (C) 2026 Zao Language Works. All rights reserved.
+ */
 
-    词元_如果,
-    词元_if,
-    词元_否则,
-    词元_else,
-    词元_选择,
-    词元_switch,
-    词元_分支,
-    词元_case,
-    词元_跳出,
-    词元_break,
-    词元_默认,
-    词元_default,
-    词元_当,
-    词元_while,
-    词元_跳转,
-    词元_goto,
-    词元_返回,
-    词元_return,
-    词元_取大小,
-    词元_sizeof,
-    词元_类,
-    词元_class,
-    词元_继承,
-    词元_extern,
-    词元_新,
-    词元_new,
-    // 标点符号编码 （按优先级顺序）
-    标点_赋值号,
-    标点_问号,
-    标点_逻辑或,
-    标点_逻辑与,
-    标点_按位或,
-    标点_按位异或,
-    标点_按位与,
-    标点_双等号,
-    标点_不等号,
-    标点_小于号,
-    标点_大于号,
-    标点_小于等于号,
-    标点_大于等于号,
-    标点_按位左移,
-    标点_按位右移,
-    标点_加号,
-    标点_减号,
-    标点_星号,
-    标点_除号,
-    标点_百分号,
-    标点_自增号,
-    标点_自减号,
-    标点_圆点,
-    标点_右箭头,
-    标点_左方括号,
-    /* 标识符起始标志 */
-    词元_标识符
-};
-enum 操作码
+enum CONST_DEFS
 {
-    载局,
-    载全,
-    任跳,
-    跳子,
-    零跳,
-    非零跳,
-    入子,
-    栈跳,
-    出子,
-    载整,
-    载8 ,
-    载16,
-    载32,
-    载64,
-    载符,
-    存整,
-    存8 ,
-    存16,
-    存32,
-    存64,
-    存符,
-    压栈,
-    //都是二元操作符，都是将栈顶变量取出来，然后与寄存器运算，再存回到寄存器
-    位或,
-    异或,
-    位与,
-    等于,
-    不等,
-    小于,
-    大于,
-    小等,
-    大等,
-    左移,
-    右移,
-    相加,
-    相减,
-    相乘,
-    相除,
-    取模,
-    //以下都是系统调用
+    FILE_EOF = -1,
+    IDENT_MAX = 256
+};
+enum ID_TYPE_ENUM
+{
+    IDT_NUM = 128,
+    IDT_FUNC,
+    IDT_SYS,
+    IDT_GLOBAL,
+    IDT_LOCAL,
+    IDT_IDENT,
+    IDT_ARRAY,
+};
+enum KEYWORD_CODES
+{
+    KW_INT_CN = 256,
+    KW_INT,
+    KW_CHAR_CN,
+    KW_CHAR,
+    KW_UINT8_CN,
+    KW_UINT8,
+    KW_UINT16_CN,
+    KW_UINT16,
+    KW_UINT32_CN,
+    KW_UINT32,
+    KW_UINT64_CN,
+    KW_UINT64,
+    KW_ENUM_CN,
+    KW_ENUM,
+    KW_STRUCT_CN,
+    KW_STRUCT,
+
+    KW_IF_CN,
+    KW_IF,
+    KW_ELSE_CN,
+    KW_ELSE,
+    KW_SWITCH_CN,
+    KW_SWITCH,
+    KW_CASE_CN,
+    KW_CASE,
+    KW_BREAK_CN,
+    KW_BREAK,
+    KW_DEFAULT_CN,
+    KW_DEFAULT,
+    KW_WHILE_CN,
+    KW_WHILE,
+    KW_GOTO_CN,
+    KW_GOTO,
+    KW_RETURN_CN,
+    KW_RETURN,
+    KW_SIZEOF_CN,
+    KW_SIZEOF,
+    KW_CLASS_CN,
+    KW_CLASS,
+    KW_INHERIT,
+    KW_EXTERN,
+    KW_NEW_CN,
+    KW_NEW,
+
+    TK_ASSIGN,
+    TK_QUESTION,
+    TK_OR,
+    TK_AND,
+    TK_PIPE,
+    TK_XOR,
+    TK_AMP,
+    TK_EQ,
+    TK_NE,
+    TK_LT,
+    TK_GT,
+    TK_LE,
+    TK_GE,
+    TK_SHL,
+    TK_SHR,
+    TK_PLUS,
+    TK_MINUS,
+    TK_STAR,
+    TK_SLASH,
+    TK_PCT,
+    TK_INC,
+    TK_DEC,
+    TK_DOT,
+    TK_ARROW,
+    TK_LBRACKET,
+
+    KW_IDENT
+};
+enum opcode
+{
+    ld_local,
+    ld_all,
+    jmp,
+    jmp_sub,
+    jmp_zero,
+    jmp_nz,
+    enter_sub,
+    stack_skip,
+    exit_sub,
+    ld_int,
+    ld8 ,
+    ld16,
+    ld32,
+    ld64,
+    ld_ch,
+    st_int,
+    st8 ,
+    st16,
+    st32,
+    st64,
+    st_ch,
+    op_push,
+
+    op_bor,
+    op_bxor,
+    op_band,
+    op_eq,
+    op_ne,
+    op_lt,
+    op_gt,
+    op_le,
+    op_ge,
+    op_shl,
+    op_shr,
+    op_add,
+    op_sub,
+    op_mul,
+    op_div,
+    op_mod,
+
     OPEN,
     READ,
     CREA,
@@ -165,178 +170,176 @@ enum 操作码
     GETK,
     HBIT,
     CLRS,
-    载址,
-    载函,
-    跳累
+    ld_addr,
+    ld_fn,
+    jmp_acc
 };
-enum 数据类型
+enum dtype
 {
-    数据类型_CHAR,
-    数据类型_UINT8,
-    数据类型_UINT16,
-    数据类型_UINT32,
-    数据类型_UINT64,
-    数据类型_INT,
-    数据类型_函数,
-    数据类型_PTR = 256,
-    数据类型_PTR2 = 512,
-    数据类型_ARRAY = 1024
+    DT_CHAR,
+    DT_UINT8,
+    DT_UINT16,
+    DT_UINT32,
+    DT_UINT64,
+    DT_INT,
+    DT_FUNC,
+    DT_PTR = 256,
+    DT_PTR2 = 512,
+    DT_ARRAY = 1024
 };
 
-enum 语法树节点类型
+enum AST_NODE_TYPES
 {
-    节点_程序,
-    节点_函数定义,
-    节点_变量声明,
-    节点_二元表达式,
-    节点_一元表达式,
-    节点_标识符,
-    节点_整数字面量,
-    节点_字符串字面量,
-    节点_调用,
-    节点_返回,
-    节点_如果,
-    节点_循环,
-    节点_条件,
-    节点_强转,
-    节点_成员,
-    节点_下标,
-    节点_块,
-    节点_表达式语句,
-    节点_选择,
-    节点_分支,
-    节点_默认,
-    节点_跳出,
-    节点_跳转,
-    节点_标签,
-    节点_空语句,
-    节点_取大小,
-    节点_结构定义,
-    节点_枚举定义,
-    节点_声明组,
-    节点_全局声明,
-    节点_函数声明,
-    节点_间接调用,
-    节点_类定义,
-    节点_新建
+    ND_PROGRAM,
+    ND_FUNC_DEF,
+    ND_VAR_DECL,
+    ND_BINARY,
+    ND_UNARY,
+    ND_IDENT,
+    ND_INT_LIT,
+    ND_STR_LIT,
+    ND_CALL,
+    ND_RETURN,
+    ND_IF,
+    ND_WHILE,
+    ND_COND,
+    ND_CAST,
+    ND_MEMBER,
+    ND_INDEX,
+    ND_BLOCK,
+    ND_EXPR_STMT,
+    ND_SWITCH,
+    ND_CASE,
+    ND_DEFAULT,
+    ND_BREAK,
+    ND_GOTO,
+    ND_LABEL,
+    ND_EMPTY,
+    ND_SIZEOF,
+    ND_STRUCT_DEF,
+    ND_ENUM_DEF,
+    ND_DECL_GROUP,
+    ND_GLOBAL_DECL,
+    ND_FUNC_DECL,
+    ND_INDIRECT_CALL,
+    ND_CLASS_DEF,
+    ND_NEW
 };
 
-enum 目标后端 { 目标_虚拟机, 目标_PE, 目标_ELF, 目标_C };
-enum 前端类型 { 前端_知, 前端_中间码 };
+enum target_backend { TGT_VM, TGT_PE, TGT_ELF, TGT_C };
+enum frontend_t { FRONT_DEFAULT, FRONT_IR };
 
 enum
 {
-    链接_系统函数数 = 30,
-    链接_getmainargs = 30,
-    链接_set_app_type = 31,
-    链接_导入总数 = 32
+    lk_sys_count = 30,
+    lk_getmainargs = 30,
+    lk_set_app_type = 31,
+    lk_imp_count = 32
 };
 enum
 {
-链接_修补_相对, 链接_修补_数据, 链接_修补_IAT, 链接_修补_代码
+lk_patch_rel, lk_patch_data, lk_patch_iat, lk_patch_code
 };
-enum x86寄存器{EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI};
+enum x86_regs{EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI};
 
-/* 虚拟机栈容量唯一事实来源: VM建栈与C后端 zhan[] 共用, 禁止两处各写魔数 */
-enum { 虚拟机栈槽数 = 131072 };
+enum { VM_SLOTS = 131072 };
 
-struct 标识符结构
+struct sym_t
 {
-    int 编码;
-    int 哈希值;
-    char *字符串;
-    int 标识类型;/*如全局变量、局部变量、函数等*/
-    int 数据类型;/*如int、字符、指针等*/
-    int 地址;
-    int 表示的结构体名称;
-    int 标识符类型备份;
-    int 数据类型备份;
-    int 地址备份;/*在作用域处理中使用*/
-    int 是否已定义;
-    int 参数数量;
-    int 函数参数数量;/*函数指针变量: -1非函数指针, -2不限参数, >=0参数个数*/
-    int 函数返回类型;/*函数指针变量指向的函数返回类型*/
-} *全_词元表尾,*全_词元表,*单词main,*单词开始,*单词本;
+    int tok_id;
+    int hash;
+    char *str;
+    int id_kind;
+    int dtype;
+    int addr;
+    int struct_name;
+    int id_type_bak;
+    int dt_size_bak;
+    int addr_bak;
+    int is_defined;
+    int param_count;
+    int fn_argc;
+    int func_ret_type;
+} *g_sym_tail,*g_symtab,*sym_main,*sym_start,*sym_self;
 
-struct 结构体成员结构
+struct member_t
 {
-    struct 标识符结构 *成员单词;
-    int 偏移量;
-    int 数据类型;
-    struct 结构体成员结构 *关联的结构体;
-} **全_结构体成员列表;
+    struct sym_t *member_sym;
+    int offset_val;
+    int dtype;
+    struct member_t *linked_struct;
+} **g_member_list;
 
-struct 类方法结构
+struct method_t
 {
-    struct 标识符结构 *名称单词;
-    struct 标识符结构 *函数单词;
-    int 参数数量;
-    int 返回类型;
-};
-
-struct 类信息结构
-{
-    int 父编号;
-    int 方法数;
-    int 虚表地址;
-    struct 类方法结构 *方法槽;
-    struct 标识符结构 *构造单词;
-} *全_类信息;
-
-struct label修补结构
-{
-    int *地址; /*指向 全_代码段 中需要修补的位置（即 任跳 的操作数位置）*/
-    int 行号;
-    struct label修补结构  *下个修补点;
+    struct sym_t *name_sym;
+    struct sym_t *func_sym;
+    int param_count;
+    int ret_type;
 };
 
-struct 标签结构
+struct class_t
 {
-    char *名称;
-    int 是否已定义;
-    int 目标地址;
-    struct label修补结构  *待修补应用点列表;
-    struct 标签结构 *下个标签;
-    } *全_标签列表;
+    int parent_id;
+    int method_count;
+    int vtable_addr;
+    struct method_t *method_slot;
+    struct sym_t *make_sym;
+} *g_classes;
 
-struct 函数修补结构
+struct label_patch_t
 {
-    int *地址;
-    struct 标识符结构 *函数标识符;
-    int 行号;
-    struct 函数修补结构 *下个待修补引用点;
-} *全_函数修补列表;
-
-struct 语法树节点结构
-{
-    int 类型;
-    char *值;              // 标识符名、字面量文本、运算符等
-    struct 语法树节点结构 **子节点;      // 动态数组，存子节点指针
-    int 子节点数量;
-    int 子节点容量;
-    int 操作数;           // 运算符词元编码 / 载局载全的操作数 / 偏移量 / 栈帧大小
-    int 数据类型;         // 解析期确定的表达式类型
-    int 标志;             // 标识符:载局或载全; 一元:1表示后缀自增减
-    int 行号;             // 创建节点时的源码行号,供代码生成期报错
-    struct 标识符结构 *单词;  // 调用目标函数 / 函数定义的符号表条目
-    int 语法类型;         // 原始类型词元编码(词元_int等), 0表示无类型词
-    int 指针层数;         // 声明/强转/取大小的星号个数
-    int 文本长度;         // 字符串字面量字节数
-    int 偏移基准;         // 函数定义: 局部变量偏移基准(调试用)
-    char *类型名;          // 结构体类型名文本
-    struct 标识符结构 *类型单词; // 结构体类型名词元(仅语法引用, 语义期才读编号)
-    struct 标识符结构 *父类单词; // 类定义: 继承的父类名词元
-    int 函数参数数量;     // 函数指针声明符: -1非函数指针, -2不限参数, >=0参数个数
+    int *addr;
+    int line;
+    struct label_patch_t  *next_patch;
 };
 
-/* 后端唯一输入: 位置无关中间码模块。代码槽0恒为0, 入口槽/跳转目标均为槽号, 载址操作数为数据段偏移 */
-struct 目标模块结构
+struct label_t
 {
-    int *代码;
-    int 代码槽数;
-    char *数据;
-    int 数据长;
-    int 入口槽;
+    char *name;
+    int is_defined;
+    int target_addr;
+    struct label_patch_t  *pending_patches;
+    struct label_t *next_label;
+    } *g_labels;
+
+struct patch_t
+{
+    int *addr;
+    struct sym_t *func_ident;
+    int line;
+    struct patch_t *next_pending_ref;
+} *g_func_patches;
+
+struct node_t
+{
+    int type;
+    char *val;
+    struct node_t **child;
+    int child_count;
+    int child_cap;
+    int operand;
+    int dtype;
+    int flag;
+    int line;
+    struct sym_t *sym;
+    int syn_type;
+    int ptr_depth;
+    int text_len;
+    int off_base;
+    char *type_name;
+    struct sym_t *type_sym;
+    struct sym_t *parent_sym;
+    int fn_argc;
+};
+
+struct target_mod_t
+{
+    int *code;
+    int code_slots;
+    char *data;
+    int data_len;
+    int entry_slot;
 };
 
 struct FILE
@@ -351,96 +354,96 @@ struct FILE
     char *_tmpfname;
 };
 
-struct 链接器修补项结构
+struct lk_patch_item_t
 {
-    int 位置;/* 机器码缓冲区中待回填的4字节偏移 */
-    int 类型;
-    int 目标;/* 相对:VM槽号  数据:数据段偏移  IAT:导入序号 */
-    struct 链接器修补项结构 *下一个;
+    int pos;
+    int type;
+    int target;
+    struct lk_patch_item_t *next;
 };
 
-uint8_t  *全_源码指针 ,
-        *l_全_源码指针,
-        *备份_全_源码指针,
-        *链接_机器码,
-        *链接_导入表,
-        *链接_重定位表缓冲;
+uint8_t  *g_src_ptr ,
+        *l_g_src_ptr,
+        *bak_g_src_ptr,
+        *lk_mcode,
+        *lk_import,
+        *lk_reloc_buf;
 
-char   *全_项目名称,
-        *全_版本号,
-        *全_版权,
-        *全_项目信息,
-        *全_数据段,
-        *起始_全_数据段,
-        **全_操作码,
-        *全_源文件名称,
-        **链接_系统函数名,
-        **链接_系统函数DLL,
-        *全_当前单词字符串,
-        *全_字符串缓冲,
-        *全_输出名,
-        *全_中间码输出名,
-        *C_数缓冲;
+char   *g_project_name,
+        *g_version,
+        *g_copyright,
+        *g_project_info,
+        *g_data,
+        *g_data_base,
+        **g_opname,
+        *g_src_name,
+        **lk_sys_name,
+        **lk_sys_dll,
+        *g_word_buf,
+        *g_str_buf,
+        *g_out_name,
+        *g_ir_out_name,
+        *cw_num_buf;
 
-int   *全_代码段,
-        *起始_全_代码段,
-        *l_全_代码段,
-        *全_case语句修补,
-        *全_break语句修补,
-        *全_default语句修补,
-        *全_数据类型大小,
-        全_下个可用类型,
-        全_词元编码,
-        全_单词的值,
-        全_声明数据类型,
-        全_局部变量偏移,
-        全_行号,
-        备份_全_行号,
-        全_打印源码,
-        全_打印指令,
-        全_哈希表大小,
-        源码缓冲区大小,
-        *全_下条指令,
-        *备份_全_下条指令,
-        *全_栈顶 ,
-        *全_栈顶备份,
-        链接_机器码长度,
-        链接_机器码容量,
-        *链接_映射,
-        *链接_重定位,
-        链接_重定位数,
-        链接_重定位容,
-        *链接_导入使用,
-        *链接_导入序号,
-        链接_导入表长,
-        链接_IAT偏移,
-        链接_导入函数数,
-        全_目标后端,
-        全_前端,
-        全_打印语法树,
-        链接_导入_标,
-        链接_重定位_标,
-        全_字符串长度,
-        全_入口槽,
-        全_优化,
-        全_跳出深度,
-        全_分支数,
-        全_当前函数返回类型,
+int   *g_code,
+        *g_code_base,
+        *l_g_code,
+        *g_case_patches,
+        *g_break_patches,
+        *g_default_patches,
+        *g_dt_size,
+        g_next_dt,
+        g_tok_code,
+        g_word_val,
+        g_decl_dtype,
+        g_local_off,
+        g_line,
+        bak_g_line,
+        g_print_src,
+        g_print_ins,
+        g_hash_size,
+        src_buf_size,
+        *g_next_ins,
+        *bak_g_next_ins,
+        *g_stack_top ,
+        *g_stack_top_bak,
+        lk_mcode_len,
+        lk_mcode_cap,
+        *lk_map,
+        *lk_reloc,
+        lk_reloc_count,
+        lk_reloc_cap,
+        *lk_imp_use,
+        *lk_imp_idx,
+        lk_imp_len,
+        lk_iat_off,
+        lk_imp_func_count,
+        g_backend,
+        g_frontend,
+        g_print_ast,
+        lk_imp_b,
+        lk_reloc_b,
+        g_str_len,
+        g_entry_slot,
+        g_optimize,
+        g_break_depth,
+        g_case_count,
+        g_cur_ret_type,
         i,j;
 
-struct 链接器修补项结构 *链接_修补列表;
+struct lk_patch_item_t *lk_patch_list;
 
-struct 语法树节点结构 *全_语法树;
+struct node_t *g_ast;
 
-struct 目标模块结构 *全_模块;
+struct target_mod_t *g_module;
 
-int *全_地址槽, 全_地址槽数, 全_地址槽容;
+int *g_addr_slot, g_addr_slot_count, g_addr_slot_cap;
 
-int *全_系统参数数;   /* 下标=操作码; 系统函数固定参数个数, -1表示变参(printf) */
+int *g_sys_argc;
 
-struct 语法树节点结构 *解析语句_树();
-void 语义_函数定义(struct 语法树节点结构 *节点, int 返回类型);
-int 取哈希值(char *key)
+struct node_t *parse_stmt();
+void sem_func_def(struct node_t *node, int ret_type);
+int calc_hash(char *key)
 {
     int h, g, a, b, c, d;
     h = 0;
@@ -460,81 +463,76 @@ int 取哈希值(char *key)
     }
     return h;
 }
-int 计算字节对齐位置(int 未对齐前值, int 对齐粒度)
-{return ((未对齐前值 + 对齐粒度 - 1) & (~(对齐粒度 - 1)));}
-int 是字母下划线(char 符){return (符 >= 'a' && 符 <= 'z') || (符 >= 'A' && 符 <= 'Z') || 符 == '_';}
-int 是数字(char 符){return 符 >= '0' && 符 <= '9';}
-void 词元表插入关键词(int 编码, char *串)
+int align_pos(int pre_aligned_val, int align_unit)
+{return ((pre_aligned_val + align_unit - 1) & (~(align_unit - 1)));}
+int is_alpha_us(char ch){return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_';}
+int is_isdigit(char ch){return ch >= '0' && ch <= '9';}
+void sym_add_keyword(int tok_id, char *s)
 {
-    int 哈希值,长;
-    长 = strlen(串);
-    哈希值 = 取哈希值(串);
-    全_词元表尾->字符串 = malloc(长 + 1);
-    if (!全_词元表尾->字符串) { printf("内存不足: 关键词 '%s'\n", 串); exit(-1); }
-    strcpy(全_词元表尾->字符串, 串);
-    全_词元表尾->哈希值 = 哈希值;
-    全_词元编码 = 全_词元表尾->编码 = 标识类型_标识符;
-    全_词元表尾->编码 = 编码;
-    ++全_词元表尾;
+    int hash,len;
+    len = strlen(s);
+    hash = calc_hash(s);
+    g_sym_tail->str = malloc(len + 1);
+    if (!g_sym_tail->str) { printf("out of memory: keyword '%s'\n", s); exit(-1); }
+    strcpy(g_sym_tail->str, s);
+    g_sym_tail->hash = hash;
+    g_tok_code = g_sym_tail->tok_id = IDT_IDENT;
+    g_sym_tail->tok_id = tok_id;
+    ++g_sym_tail;
 }
-void 词元表插入系统函数(int 编码, char *串)
+void sym_add_sysfunc(int tok_id, char *s)
 {
-    int 哈希值,长;
-    长 = strlen(串);
-    哈希值 = 取哈希值(串);
-    全_词元表尾->字符串 = malloc(长 + 1);
-    if (!全_词元表尾->字符串) { printf("内存不足: 系统函数名 '%s'\n", 串); exit(-1); }
-    strcpy(全_词元表尾->字符串, 串);
-    全_词元表尾->哈希值 = 哈希值;
-    全_词元编码 = 全_词元表尾->编码 = 标识类型_标识符;
-    全_词元表尾->标识类型 = 标识类型_系统;
-    全_词元表尾->数据类型 = 数据类型_INT;
-    全_词元表尾->地址 = 编码;
-    全_词元表尾->是否已定义 = 1; // 系统函数视为已定义
-    ++全_词元表尾;
+    int hash,len;
+    len = strlen(s);
+    hash = calc_hash(s);
+    g_sym_tail->str = malloc(len + 1);
+    if (!g_sym_tail->str) { printf("out of memory: system function name '%s'\n", s); exit(-1); }
+    strcpy(g_sym_tail->str, s);
+    g_sym_tail->hash = hash;
+    g_tok_code = g_sym_tail->tok_id = IDT_IDENT;
+    g_sym_tail->id_kind = IDT_SYS;
+    g_sym_tail->dtype = DT_INT;
+    g_sym_tail->addr = tok_id;
+    g_sym_tail->is_defined = 1;
+    ++g_sym_tail;
 }
-void 词元表插入词元(char *串)
+void sym_add_token(char *s)
 {
-    int 哈希值,长;
-    长 = strlen(串);
-    哈希值 = 取哈希值(串);
-    全_词元表尾 = 全_词元表;
-    while (全_词元表尾->编码) //遍历符号表中的所有已经添加的条目
+    int hash,len;
+    len = strlen(s);
+    hash = calc_hash(s);
+    g_sym_tail = g_symtab;
+    while (g_sym_tail->tok_id)
     {
-        if (哈希值 == 全_词元表尾->哈希值 && !strcmp(全_词元表尾->字符串, 串)) //1.先比较哈希值，如果相同再比较字符串内容;2.如果找到匹配项，直接返回已存在的标识符类型
+        if (hash == g_sym_tail->hash && !strcmp(g_sym_tail->str, s))
         {
-            全_词元编码 = 全_词元表尾->编码;
+            g_tok_code = g_sym_tail->tok_id;
             return;
         }
-        ++全_词元表尾;
+        ++g_sym_tail;
     }
-    if ((int)全_词元表尾 - (int)全_词元表 > 源码缓冲区大小 - sizeof(struct 标识符结构))
+    if ((int)g_sym_tail - (int)g_symtab > src_buf_size - sizeof(struct sym_t))
     {
-        printf("符号表已满, 无法插入 '%s'\n", 串);
+        printf("symbol table is full, cannot insert '%s'\n", s);
         exit(-1);
     }
-    全_词元表尾->字符串 = malloc(长 + 1);
-    strcpy(全_词元表尾->字符串, 串);
-    全_词元表尾->哈希值 = 哈希值;
-    全_词元编码 = 全_词元表尾->编码 = 标识类型_标识符;
-    全_词元表尾->函数参数数量 = -1;
-    全_词元表尾->函数返回类型 = 数据类型_INT;
+    g_sym_tail->str = malloc(len + 1);
+    strcpy(g_sym_tail->str, s);
+    g_sym_tail->hash = hash;
+    g_tok_code = g_sym_tail->tok_id = IDT_IDENT;
+    g_sym_tail->fn_argc = -1;
+    g_sym_tail->func_ret_type = DT_INT;
 }
-void 取下个单词()
+void lex_next()
 {
-    uint8_t *首字符; int 标识符长度,当前字符,溢出已报,字符数,注释行号;
+    uint8_t *first_char; int ident_len,cur_char,overflow_reported,nchars,comment_line;
 
-    标识符长度 = 0;
+    ident_len = 0;
 
-    /*做了三件事：
-     * 1.当前字符 = *全_源码;      // 1. 读出当前字节
-     * 2.全_单词编码 = 当前字符;    // 2. 预先把单词编码设为该字符的 ASCII 值
-     * 3.当 (当前字符 != 0)    // 3. 非 '\0' 就继续扫描，遇到源码结尾('\0')退出
-     * */
-    while (全_词元编码 = 当前字符 = *全_源码指针)
+    while (g_tok_code = cur_char = *g_src_ptr)
     {
-        ++全_源码指针;
-        switch (当前字符)
+        ++g_src_ptr;
+        switch (cur_char)
         {
             case 'a': case 'b': case 'c': case 'd': case 'e': case 'f': case 'g': case 'h': case 'i': case 'j': case 'k':
             case 'l': case 'm': case 'n': case 'o': case 'p': case 'q': case 'r': case 's': case 't': case 'u': case 'v':
@@ -542,2881 +540,2861 @@ void 取下个单词()
             case 'H': case 'I': case 'J': case 'K': case 'L': case 'M': case 'N': case 'O': case 'P': case 'Q': case 'R':
             case 'S': case 'T': case 'U': case 'V': case 'W': case 'X': case 'Y': case 'Z': case '_':
 
-                解析标识符:
-                首字符 = 全_源码指针 - 1;
-                while (是字母下划线(*全_源码指针) || 是数字(*全_源码指针) || (*全_源码指针 >= 0x80 && *全_源码指针 <= 0xFF))
+                parse_ident:
+                first_char = g_src_ptr - 1;
+                while (is_alpha_us(*g_src_ptr) || is_isdigit(*g_src_ptr) || (*g_src_ptr >= 0x80 && *g_src_ptr <= 0xFF))
                 {
-                    全_源码指针++;
+                    g_src_ptr++;
                 }
-                标识符长度 = 全_源码指针 - 首字符;
-                if (标识符长度 >= 标识符最大长度)
+                ident_len = g_src_ptr - first_char;
+                if (ident_len >= IDENT_MAX)
                 {
-                    printf("%d: 标识符过长\n", 全_行号);
+                    printf("%d: identifier is too long\n", g_line);
                     exit(-1);
                 }
-                memcpy(全_当前单词字符串, 首字符, 标识符长度);
-                全_当前单词字符串[标识符长度] = 0;
-                词元表插入词元(全_当前单词字符串);
+                memcpy(g_word_buf, first_char, ident_len);
+                g_word_buf[ident_len] = 0;
+                sym_add_token(g_word_buf);
                 return;
 
             case '0': case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':
 
-                if (全_单词的值 = 当前字符 - '0')
+                if (g_word_val = cur_char - '0')
                 {
-                    溢出已报 = 0;
-                    while (*全_源码指针 >= '0' && *全_源码指针 <= '9')
+                    overflow_reported = 0;
+                    while (*g_src_ptr >= '0' && *g_src_ptr <= '9')
                     {
-                        if (!溢出已报 && (全_单词的值 > 214748364 || (全_单词的值 == 214748364 && *全_源码指针 > '7')))
-                        { printf("%d: 警告: 十进制整数字面量超出32位范围\n", 全_行号); 溢出已报 = 1; }
-                        全_单词的值 = 全_单词的值 * 10 + *全_源码指针++ - '0';
-                    } //第一位不为0,认为是十进制数}
-                }else if (*全_源码指针 == 'x' || *全_源码指针 == 'X') //第一位为0,且以x开头,认为是16进制数
-                { // 将十六进制表示法转换为值。
-                    if (!(是数字(*(全_源码指针 + 1)) || (*(全_源码指针 + 1) >= 'a' && *(全_源码指针 + 1) <= 'f') || (*(全_源码指针 + 1) >= 'A' && *(全_源码指针 + 1) <= 'F')))
-                    { printf("%d: 十六进制常量缺少数字\n", 全_行号); exit(-1); }
-                    while ((当前字符 = *++全_源码指针) && ((当前字符 >= '0' && 当前字符 <= '9') || (当前字符 >= 'a' && 当前字符 <= 'f') || (当前字符 >= 'A' && 当前字符 <= 'F')))
+                        if (!overflow_reported && (g_word_val > 214748364 || (g_word_val == 214748364 && *g_src_ptr > '7')))
+                        { printf("%d: warning: decimal integer literal exceeds the 32-bit range\n", g_line); overflow_reported = 1; }
+                        g_word_val = g_word_val * 10 + *g_src_ptr++ - '0';
+                    }
+                }else if (*g_src_ptr == 'x' || *g_src_ptr == 'X')
+                {
+                    if (!(is_isdigit(*(g_src_ptr + 1)) || (*(g_src_ptr + 1) >= 'a' && *(g_src_ptr + 1) <= 'f') || (*(g_src_ptr + 1) >= 'A' && *(g_src_ptr + 1) <= 'F')))
+                    { printf("%d: hex constant is missing digits\n", g_line); exit(-1); }
+                    while ((cur_char = *++g_src_ptr) && ((cur_char >= '0' && cur_char <= '9') || (cur_char >= 'a' && cur_char <= 'f') || (cur_char >= 'A' && cur_char <= 'F')))
                     {
-                        全_单词的值 = 全_单词的值 * 16 + (当前字符 & 15) + (当前字符 >= 'A' ? 9 : 0);
+                        g_word_val = g_word_val * 16 + (cur_char & 15) + (cur_char >= 'A' ? 9 : 0);
                     }
                 }else
-                { //八进制：如果当前字符是 `0` 并且后面的字符不是 `x` 或`X`，它是八进制表示法。将八进制表示法转换为值。
-                    while (*全_源码指针 >= '0' && *全_源码指针 <= '7')
+                {
+                    while (*g_src_ptr >= '0' && *g_src_ptr <= '7')
                     {
-                        全_单词的值 = 全_单词的值 * 8 + *全_源码指针++ - '0';
+                        g_word_val = g_word_val * 8 + *g_src_ptr++ - '0';
                     }
-                    if (*全_源码指针 == '8' || *全_源码指针 == '9')
-                    { printf("%d: 八进制常量中出现非法数字 8/9\n", 全_行号); exit(-1); }
+                    if (*g_src_ptr == '8' || *g_src_ptr == '9')
+                    { printf("%d: invalid digit 8/9 in an octal constant\n", g_line); exit(-1); }
                 }
-                全_词元编码 = 标识类型_数字;
+                g_tok_code = IDT_NUM;
                 return;
 
             case '#':
 
-                printf("%d: 警告: 不支持预处理指令, 该行已忽略\n", 全_行号);
-                while (*全_源码指针 != 0 && *全_源码指针 != '\n')
+                printf("%d: warning: preprocessor directives are not supported, line ignored\n", g_line);
+                while (*g_src_ptr != 0 && *g_src_ptr != '\n')
                 {
-                    ++全_源码指针;
+                    ++g_src_ptr;
                 }
                 break;
 
             case '\n':
 
-                if (全_打印源码) //命令行指明-s参数,输出源代码和对应字节码
+                if (g_print_src)
                 {
-                    printf("%d: %.*s", 全_行号, 全_源码指针 - l_全_源码指针, l_全_源码指针);// 打印源代码行
-                    l_全_源码指针 = 全_源码指针; // 将 `l_全_源码指针` 指向最后一个换行符。
+                    printf("%d: %.*s", g_line, g_src_ptr - l_g_src_ptr, l_g_src_ptr);
+                    l_g_src_ptr = g_src_ptr;
                 }
-                ++全_行号;
-                //此处没有使用break，继续处理下一个case，直至遇到break,返回,跳转...
+                ++g_line;
+
                 case ' ': case '\t': case '\v': case '\f': case '\r':
                 break;
 
             case '\'':
-            case '"': //引号开头,认为是字符(串).// 6、解析字符串
+            case '"':
 
-                全_字符串长度 = 0;
-                字符数 = 0;
-                while (*全_源码指针 != 0 && *全_源码指针 != 当前字符) // 当前字符不是`\0`并且当前字符不是引号字符。
-                { //直到找到匹配的引号为止
-                    字符数 = 字符数 + 1;
-                    if ((全_单词的值 = *全_源码指针++) == '\\') // 解析转义字符
+                g_str_len = 0;
+                nchars = 0;
+                while (*g_src_ptr != 0 && *g_src_ptr != cur_char)
+                {
+                    nchars = nchars + 1;
+                    if ((g_word_val = *g_src_ptr++) == '\\')
                     {
-                        if (*全_源码指针 == 0) { printf("%d: 转义序列未完成\n", 全_行号); exit(-1); }
-                        switch (全_单词的值 = *全_源码指针++)// 如果后面的字符是`n`，则是换行符，
+                        if (*g_src_ptr == 0) { printf("%d: incomplete escape sequence\n", g_line); exit(-1); }
+                        switch (g_word_val = *g_src_ptr++)
                         {
-                            case 'n': 全_单词的值 = '\n'; break; case 't': 全_单词的值 = '\t'; break;
-                            case 'v': 全_单词的值 = '\v'; break; case 'f': 全_单词的值 = '\f'; break;
-                            case 'r': 全_单词的值 = '\r'; break; case '0': 全_单词的值 = 0; break;
-                            case '\\': 全_单词的值 = '\\'; break; case '\'': 全_单词的值 = '\''; break;
-                            case '"': 全_单词的值 = '"'; break;
-                            default: printf("%d: 警告: 未知的转义序列 '\\%c'\n", 全_行号, 全_单词的值); break;
+                            case 'n': g_word_val = '\n'; break; case 't': g_word_val = '\t'; break;
+                            case 'v': g_word_val = '\v'; break; case 'f': g_word_val = '\f'; break;
+                            case 'r': g_word_val = '\r'; break; case '0': g_word_val = 0; break;
+                            case '\\': g_word_val = '\\'; break; case '\'': g_word_val = '\''; break;
+                            case '"': g_word_val = '"'; break;
+                            default: printf("%d: warning: unknown escape sequence '\\%c'\n", g_line, g_word_val); break;
                         }
                     }
-                    if (当前字符 == '"')
+                    if (cur_char == '"')
                     {
-                        全_字符串缓冲[全_字符串长度] = 全_单词的值;
-                        全_字符串长度 = 全_字符串长度 + 1;
-                    }// 字符串常量复制到词法缓冲, 数据段写入推迟到语义分析期
+                        g_str_buf[g_str_len] = g_word_val;
+                        g_str_len = g_str_len + 1;
+                    }
                 }
-                if (*全_源码指针 == 0) { printf("%d: 未闭合的字符串或字符常量\n", 全_行号); exit(-1); }
-                ++全_源码指针;
-                if (当前字符 == '"')
+                if (*g_src_ptr == 0) { printf("%d: unterminated string or char constant\n", g_line); exit(-1); }
+                ++g_src_ptr;
+                if (cur_char == '"')
                 {
-                    全_字符串缓冲[全_字符串长度] = 0;
-                    全_单词的值 = 全_字符串长度;
+                    g_str_buf[g_str_len] = 0;
+                    g_word_val = g_str_len;
                 }else
                 {
-                    if (字符数 == 0) { printf("%d: 空的字符常量\n", 全_行号); exit(-1); }
-                    if (字符数 > 1) { printf("%d: 警告: 多字符字符常量\n", 全_行号); }
-                    全_词元编码 = 标识类型_数字;
+                    if (nchars == 0) { printf("%d: empty char constant\n", g_line); exit(-1); }
+                    if (nchars > 1) { printf("%d: warning: multi-character char constant\n", g_line); }
+                    g_tok_code = IDT_NUM;
                 }
                 return;
 
             case '/':
 
-                if (*全_源码指针 == '/') // 单行注释
+                if (*g_src_ptr == '/')
                 {
-                    while (*全_源码指针 != 0 && *全_源码指针 != '\n')
+                    while (*g_src_ptr != 0 && *g_src_ptr != '\n')
                     {
-                        ++全_源码指针;
+                        ++g_src_ptr;
                     }
-                } else if(*全_源码指针 == '*') // 多行注释处理
+                } else if(*g_src_ptr == '*')
                 {
-                    注释行号 = 全_行号;
-                    全_源码指针++;
-                    while (*全_源码指针 && !(*全_源码指针 == '*' && *(全_源码指针 + 1) == '/'))
+                    comment_line = g_line;
+                    g_src_ptr++;
+                    while (*g_src_ptr && !(*g_src_ptr == '*' && *(g_src_ptr + 1) == '/'))
                     {
-                        if (*全_源码指针 == '\n')
+                        if (*g_src_ptr == '\n')
                         {
-                            全_行号++;
+                            g_line++;
                         }
-                        全_源码指针++;
+                        g_src_ptr++;
                     }
-                    if (*全_源码指针)
+                    if (*g_src_ptr)
                     {
-                        全_源码指针 = 全_源码指针 + 2;
+                        g_src_ptr = g_src_ptr + 2;
                     }else
                     {
-                        printf("%d: 未闭合的多行注释 (始于第%d行)\n", 全_行号, 注释行号);
+                        printf("%d: unterminated block comment (started at line %d)\n", g_line, comment_line);
                         exit(-1);
                     }
                 }else
                 {
-                    全_词元编码 = 标点_除号;
+                    g_tok_code = TK_SLASH;
                     return;
                 }
                 break;
 
-            // 以下为：解析运算符号，和指令一一对应
             case '!':
 
-                if (*全_源码指针 == '=')
+                if (*g_src_ptr == '=')
                 {
-                    ++全_源码指针;全_词元编码 = 标点_不等号;
+                    ++g_src_ptr;g_tok_code = TK_NE;
                 }
                 return;
 
             case '=':
 
-                if (*全_源码指针 == '=')
+                if (*g_src_ptr == '=')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_双等号;
+                    ++g_src_ptr;
+                    g_tok_code = TK_EQ;
                 } else
                 {
-                    全_词元编码 = 标点_赋值号;
+                    g_tok_code = TK_ASSIGN;
                 }
                 return;
 
             case '+':
 
-                if (*全_源码指针 == '+')
+                if (*g_src_ptr == '+')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_自增号;
+                    ++g_src_ptr;
+                    g_tok_code = TK_INC;
                 } else
                 {
-                    全_词元编码 = 标点_加号;
+                    g_tok_code = TK_PLUS;
                 }
                 return;
 
             case '-':
 
-                if (*全_源码指针 == '-')
+                if (*g_src_ptr == '-')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_自减号;
-                } else if (*全_源码指针 == '>')
+                    ++g_src_ptr;
+                    g_tok_code = TK_DEC;
+                } else if (*g_src_ptr == '>')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_右箭头;
+                    ++g_src_ptr;
+                    g_tok_code = TK_ARROW;
                 } else
                 {
-                    全_词元编码 = 标点_减号;
+                    g_tok_code = TK_MINUS;
                 }
                 return;
 
             case '*':
 
-                全_词元编码 = 标点_星号;
+                g_tok_code = TK_STAR;
                 return;
 
             case '%':
 
-                全_词元编码 = 标点_百分号;
+                g_tok_code = TK_PCT;
                 return;
 
             case '|':
 
-                if (*全_源码指针 == '|')
+                if (*g_src_ptr == '|')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_逻辑或;
+                    ++g_src_ptr;
+                    g_tok_code = TK_OR;
                 } else
                 {
-                    全_词元编码 = 标点_按位或;
+                    g_tok_code = TK_PIPE;
                 }
                 return;
 
             case '&':
 
-                if (*全_源码指针 == '&')
+                if (*g_src_ptr == '&')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_逻辑与;
+                    ++g_src_ptr;
+                    g_tok_code = TK_AND;
                 } else
-                        全_词元编码 = 标点_按位与;
+                        g_tok_code = TK_AMP;
                 return;
 
             case '^':
 
-                全_词元编码 = 标点_按位异或;
+                g_tok_code = TK_XOR;
                 return;
 
             case '<':
 
-                if (*全_源码指针 == '=')
+                if (*g_src_ptr == '=')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_小于等于号;
-                } else if (*全_源码指针 == '<')
+                    ++g_src_ptr;
+                    g_tok_code = TK_LE;
+                } else if (*g_src_ptr == '<')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_按位左移;
+                    ++g_src_ptr;
+                    g_tok_code = TK_SHL;
                 } else
-                        全_词元编码 = 标点_小于号;
+                        g_tok_code = TK_LT;
                 return;
 
             case '>':
 
-                if (*全_源码指针 == '=')
+                if (*g_src_ptr == '=')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_大于等于号;
-                } else if (*全_源码指针 == '>')
+                    ++g_src_ptr;
+                    g_tok_code = TK_GE;
+                } else if (*g_src_ptr == '>')
                 {
-                    ++全_源码指针;
-                    全_词元编码 = 标点_按位右移;
+                    ++g_src_ptr;
+                    g_tok_code = TK_SHR;
                 } else
-                        全_词元编码 = 标点_大于号;
+                        g_tok_code = TK_GT;
                 return;
 
             case '[':
 
-                全_词元编码 = 标点_左方括号;
+                g_tok_code = TK_LBRACKET;
                 return;
 
             case '?':
 
-                全_词元编码 = 标点_问号;
+                g_tok_code = TK_QUESTION;
                 return;
 
             case '.':
 
-                全_词元编码 = 标点_圆点;
+                g_tok_code = TK_DOT;
                 return;
 
             default:
 
-                if(当前字符 >= 0x80 && 当前字符 <= 0xFF)
+                if(cur_char >= 0x80 && cur_char <= 0xFF)
                 {
-                    goto 解析标识符;
+                    goto parse_ident;
                 }
-                if (当前字符 == '@' || 当前字符 == '$' || 当前字符 == '`' || 当前字符 == '\\')
-                { printf("%d: 非法字符 '%c' (0x%x)\n", 全_行号, 当前字符, 当前字符); exit(-1); }
-                全_词元编码 = 当前字符;
+                if (cur_char == '@' || cur_char == '$' || cur_char == '`' || cur_char == '\\')
+                { printf("%d: illegal character '%c' (0x%x)\n", g_line, cur_char, cur_char); exit(-1); }
+                g_tok_code = cur_char;
                 return;
         }
     }
 }
 
-struct 语法树节点结构* 创建语法树节点(int 节点类型, char *值)
+struct node_t* node_new(int node_type, char *val)
 {
-    struct 语法树节点结构 *节点;
-    节点 = malloc(sizeof(struct 语法树节点结构));
-    if (节点 == ((void *)0)) { printf("内存不足: 创建语法树节点\n"); exit(-1); }
-    if (节点 == ((void *)0)) return ((void *)0);
-    节点->类型 = 节点类型;
-    节点->值 = 值;
-    节点->子节点 = ((void *)0);
-    节点->子节点数量 = 0;
-    节点->子节点容量 = 0;
-    节点->操作数 = 0;
-    节点->数据类型 = 0;
-    节点->标志 = 0;
-    节点->行号 = 全_行号;
-    节点->单词 = ((void *)0);
-    节点->语法类型 = 0;
-    节点->指针层数 = 0;
-    节点->文本长度 = 0;
-    节点->偏移基准 = 0;
-    节点->类型名 = ((void *)0);
-    节点->类型单词 = ((void *)0);
-    节点->父类单词 = ((void *)0);
-    节点->函数参数数量 = -1;
-    return 节点;
+    struct node_t *node;
+    node = malloc(sizeof(struct node_t));
+    if (node == ((void *)0)) { printf("out of memory: creating an AST node\n"); exit(-1); }
+    if (node == ((void *)0)) return ((void *)0);
+    node->type = node_type;
+    node->val = val;
+    node->child = ((void *)0);
+    node->child_count = 0;
+    node->child_cap = 0;
+    node->operand = 0;
+    node->dtype = 0;
+    node->flag = 0;
+    node->line = g_line;
+    node->sym = ((void *)0);
+    node->syn_type = 0;
+    node->ptr_depth = 0;
+    node->text_len = 0;
+    node->off_base = 0;
+    node->type_name = ((void *)0);
+    node->type_sym = ((void *)0);
+    node->parent_sym = ((void *)0);
+    node->fn_argc = -1;
+    return node;
 }
 
-void 添加子节点(struct 语法树节点结构 *父节点, struct 语法树节点结构 *子节点)
+void node_add_child(struct node_t *parent_node, struct node_t *child)
 {
-    int 新容量, k;
-    struct 语法树节点结构 **新表;
+    int new_cap, k;
+    struct node_t **new_tab;
 
-    新表 = ((void *)0);
-    if (父节点->子节点数量 >= 父节点->子节点容量)
+    new_tab = ((void *)0);
+    if (parent_node->child_count >= parent_node->child_cap)
     {
-        if (父节点->子节点容量 == 0){新容量 = 8;} else {新容量 = 父节点->子节点容量 * 2;}
-        新表 = malloc(新容量 * 4);
-        if (!新表) { printf("内存不足: 子节点数组扩容\n"); exit(-1); }
+        if (parent_node->child_cap == 0){new_cap = 8;} else {new_cap = parent_node->child_cap * 2;}
+        new_tab = malloc(new_cap * 4);
+        if (!new_tab) { printf("out of memory: growing the child array\n"); exit(-1); }
         k = 0;
-        while (k < 父节点->子节点数量) {新表[k] = 父节点->子节点[k]; ++k;}
-        if (父节点->子节点 != ((void *)0)) free(父节点->子节点);
-        父节点->子节点 = 新表;
-        父节点->子节点容量 = 新容量;
+        while (k < parent_node->child_count) {new_tab[k] = parent_node->child[k]; ++k;}
+        if (parent_node->child != ((void *)0)) free(parent_node->child);
+        parent_node->child = new_tab;
+        parent_node->child_cap = new_cap;
     }
-    父节点->子节点[父节点->子节点数量] = 子节点;
-    父节点->子节点数量 = 父节点->子节点数量 + 1;
+    parent_node->child[parent_node->child_count] = child;
+    parent_node->child_count = parent_node->child_count + 1;
 }
 
-void 释放语法树(struct 语法树节点结构 *节点)
+void free_ast(struct node_t *node)
 {
     int k;
 
-    if (节点 == ((void *)0))
+    if (node == ((void *)0))
     return;
 
     k = 0;
-    while (k < 节点->子节点数量)
+    while (k < node->child_count)
     {
-        释放语法树(节点->子节点[k]);
+        free_ast(node->child[k]);
         k++;
     }
 
-    if (节点->子节点 != ((void *)0))
+    if (node->child != ((void *)0))
     {
-        free(节点->子节点);
+        free(node->child);
     }
 
-    if (节点->类型 == 节点_字符串字面量 && 节点->值 != ((void *)0))
+    if (node->type == ND_STR_LIT && node->val != ((void *)0))
     {
-        free(节点->值);
+        free(node->val);
     }
 
-    free(节点);
+    free(node);
 }
 
-char *节点名(int 类型)
+char *node_name(int type)
 {
-    switch (类型)
+    switch (type)
     {
-        case 节点_程序: return "程序";
-        case 节点_函数定义: return "函数定义";
-        case 节点_变量声明: return "变量声明";
-        case 节点_二元表达式: return "二元表达式";
-        case 节点_一元表达式: return "一元表达式";
-        case 节点_标识符: return "标识符";
-        case 节点_整数字面量: return "整数字面量";
-        case 节点_字符串字面量: return "字符串字面量";
-        case 节点_调用: return "调用";
-        case 节点_返回: return "返回";
-        case 节点_如果: return "如果";
-        case 节点_循环: return "循环";
-        case 节点_条件: return "条件表达式";
-        case 节点_强转: return "强转";
-        case 节点_成员: return "成员访问";
-        case 节点_下标: return "下标";
-        case 节点_块: return "块";
-        case 节点_表达式语句: return "表达式语句";
-        case 节点_选择: return "选择";
-        case 节点_分支: return "分支";
-        case 节点_默认: return "默认";
-        case 节点_跳出: return "跳出";
-        case 节点_跳转: return "跳转";
-        case 节点_标签: return "标签";
-        case 节点_空语句: return "空语句";
-        case 节点_取大小: return "取大小";
-        case 节点_结构定义: return "结构定义";
-        case 节点_枚举定义: return "枚举定义";
-        case 节点_声明组: return "声明组";
-        case 节点_全局声明: return "全局声明";
-        case 节点_函数声明: return "函数声明";
-        case 节点_间接调用: return "间接调用";
-        case 节点_类定义: return "类定义";
-        case 节点_新建: return "新建";
-        default: return "未知节点";
+        case ND_PROGRAM: return "Program";
+        case ND_FUNC_DEF: return "FuncDef";
+        case ND_VAR_DECL: return "VarDecl";
+        case ND_BINARY: return "BinaryExpr";
+        case ND_UNARY: return "UnaryExpr";
+        case ND_IDENT: return "Ident";
+        case ND_INT_LIT: return "IntLit";
+        case ND_STR_LIT: return "StrLit";
+        case ND_CALL: return "Call";
+        case ND_RETURN: return "Return";
+        case ND_IF: return "If";
+        case ND_WHILE: return "While";
+        case ND_COND: return "CondExpr";
+        case ND_CAST: return "Cast";
+        case ND_MEMBER: return "MemberAccess";
+        case ND_INDEX: return "Index";
+        case ND_BLOCK: return "Block";
+        case ND_EXPR_STMT: return "ExprStmt";
+        case ND_SWITCH: return "Switch";
+        case ND_CASE: return "Case";
+        case ND_DEFAULT: return "Default";
+        case ND_BREAK: return "Break";
+        case ND_GOTO: return "Goto";
+        case ND_LABEL: return "Label";
+        case ND_EMPTY: return "Empty";
+        case ND_SIZEOF: return "Sizeof";
+        case ND_STRUCT_DEF: return "StructDef";
+        case ND_ENUM_DEF: return "EnumDef";
+        case ND_DECL_GROUP: return "DeclGroup";
+        case ND_GLOBAL_DECL: return "GlobalDecl";
+        case ND_FUNC_DECL: return "FuncDecl";
+        case ND_INDIRECT_CALL: return "IndirectCall";
+        case ND_CLASS_DEF: return "ClassDef";
+        case ND_NEW: return "NewExpr";
+        default: return "UnknownNode";
     }
-    return "未知节点";
+    return "UnknownNode";
 }
 
-void 打印语法树(struct 语法树节点结构 *节点, int 深度)
+void print_ast(struct node_t *node, int depth)
 {
     int k;
-    if (!节点) return;
+    if (!node) return;
     k = 0;
-    while (k < 深度)
+    while (k < depth)
     {
         printf("  ");
         ++k;
     }
-    printf("%s", 节点名(节点->类型));
+    printf("%s", node_name(node->type));
 
-    if (节点->值 && 节点->值[0])
-        printf(" %s", 节点->值);
-    printf(" [行%d 类型%d 操作数%d]\n", 节点->行号, 节点->数据类型, 节点->操作数);
+    if (node->val && node->val[0])
+        printf(" %s", node->val);
+    printf("[line %d type %d operand %d]\n", node->line, node->dtype, node->operand);
     k = 0;
 
-    while (k < 节点->子节点数量)
+    while (k < node->child_count)
     {
-        打印语法树(节点->子节点[k], 深度 + 1);
+        print_ast(node->child[k], depth + 1);
         ++k;
     }
 }
 
-
-struct 标签结构 *查找标签(char *名称)
+struct label_t *find_label(char *name)
 {
-    struct 标签结构 *标签;
-    标签 = 全_标签列表;
-    while (标签)
+    struct label_t *label;
+    label = g_labels;
+    while (label)
     {
-        if (strcmp(标签->名称, 名称) == 0)
+        if (strcmp(label->name, name) == 0)
         {
-            return 标签;
+            return label;
         }
-        标签 = 标签->下个标签;
+        label = label->next_label;
     }
     return ((void *)0);
 }
 
-struct 标签结构 *添加标签(char *名称)
+struct label_t *add_label(char *name)
 {
-    struct 标签结构 *标签;
-    标签 = malloc(sizeof(struct 标签结构));
-    if (!标签) { printf("内存不足: 标签 '%s'\n", 名称); exit(-1); }
-    标签->名称 = strdup(名称); /* 它会为原字符串分配一块新的内存，并将原字符串的内容复制到这块新内存中，然后返回指向该新内存的指针。 */
-    if (!标签->名称) { printf("内存不足: 标签名 '%s'\n", 名称); exit(-1); }
-    标签->是否已定义 = 0;
-    标签->目标地址 = 0;
-    标签->待修补应用点列表 = ((void *)0);
-    标签->下个标签 = 全_标签列表;
-    全_标签列表 = 标签; return 标签;
+    struct label_t *label;
+    label = malloc(sizeof(struct label_t));
+    if (!label) { printf("out of memory: label '%s'\n", name); exit(-1); }
+    label->name = strdup(name);
+    if (!label->name) { printf("out of memory: label name '%s'\n", name); exit(-1); }
+    label->is_defined = 0;
+    label->target_addr = 0;
+    label->pending_patches = ((void *)0);
+    label->next_label = g_labels;
+    g_labels = label; return label;
 }
-int 是类型词元(int 词元)
+int is_type_token(int token)
 {
-    return 词元 == 词元_int || 词元 == 词元_整数 || 词元 == 词元_char || 词元 == 词元_字符 ||
-         词元 == 词元_uint8 || 词元 == 词元_无整8 || 词元 == 词元_uint16 || 词元 == 词元_无整16 ||
-         词元 == 词元_uint32 || 词元 == 词元_无整32 || 词元 == 词元_uint64 || 词元 == 词元_无整64 ||
-         词元 == 词元_struct || 词元 == 词元_结构 || 词元 == 词元_类 || 词元 == 词元_class;
+    return token == KW_INT || token == KW_INT_CN || token == KW_CHAR || token == KW_CHAR_CN ||
+         token == KW_UINT8 || token == KW_UINT8_CN || token == KW_UINT16 || token == KW_UINT16_CN ||
+         token == KW_UINT32 || token == KW_UINT32_CN || token == KW_UINT64 || token == KW_UINT64_CN ||
+         token == KW_STRUCT || token == KW_STRUCT_CN || token == KW_CLASS_CN || token == KW_CLASS;
 }
-void 发射取值(int 类型)
+void emit_load(int type)
 {
-    if (类型 <= 数据类型_INT || 类型 >= 数据类型_PTR)
+    if (type <= DT_INT || type >= DT_PTR)
     {
-        if (类型 == 数据类型_UINT8){*++全_代码段 = 载8;}
-        else if (类型 == 数据类型_UINT16){*++全_代码段 = 载16;}
-        else if (类型 == 数据类型_UINT32){*++全_代码段 = 载32;}
-        else if (类型 == 数据类型_UINT64){*++全_代码段 = 载64;}
-        else{*++全_代码段 = (类型 == 数据类型_CHAR) ? 载符 : 载整;}
+        if (type == DT_UINT8){*++g_code = ld8;}
+        else if (type == DT_UINT16){*++g_code = ld16;}
+        else if (type == DT_UINT32){*++g_code = ld32;}
+        else if (type == DT_UINT64){*++g_code = ld64;}
+        else{*++g_code = (type == DT_CHAR) ? ld_ch : ld_int;}
     }
 }
-void 发射存值(int 类型)
+void emit_store(int type)
 {
-    if (类型 == 数据类型_UINT8){*++全_代码段 = 存8;}
-    else if (类型 == 数据类型_UINT16){*++全_代码段 = 存16;}
-    else if (类型 == 数据类型_UINT32){*++全_代码段 = 存32;}
-    else if (类型 == 数据类型_UINT64){*++全_代码段 = 存64;}
-    else{*++全_代码段 = (类型 == 数据类型_CHAR) ? 存符 : 存整;}
+    if (type == DT_UINT8){*++g_code = st8;}
+    else if (type == DT_UINT16){*++g_code = st16;}
+    else if (type == DT_UINT32){*++g_code = st32;}
+    else if (type == DT_UINT64){*++g_code = st64;}
+    else{*++g_code = (type == DT_CHAR) ? st_ch : st_int;}
 }
-int 类型元素大小(int 类型)
+int elem_size(int type)
 {
-    if (类型 >= 数据类型_PTR2){return sizeof(int);}
-    if (类型 >= 数据类型_PTR){return 全_数据类型大小[类型 - 数据类型_PTR];}
+    if (type >= DT_PTR2){return sizeof(int);}
+    if (type >= DT_PTR){return g_dt_size[type - DT_PTR];}
     return 1;
 }
 
-/* 纯语法: 只记录类型词元与结构体名, 不查符号表不分配编号; 星号由调用方按声明符归属消费 */
-void 解析类型名_语法(struct 语法树节点结构 *节点)
+void parse_type_name(struct node_t *node)
 {
-    节点->语法类型 = 0;
-    节点->类型名 = ((void *)0);
-    节点->类型单词 = ((void *)0);
-    节点->指针层数 = 0;
-    if (是类型词元(全_词元编码))
+    node->syn_type = 0;
+    node->type_name = ((void *)0);
+    node->type_sym = ((void *)0);
+    node->ptr_depth = 0;
+    if (is_type_token(g_tok_code))
     {
-        节点->语法类型 = 全_词元编码;
-        if (全_词元编码 == 词元_struct || 全_词元编码 == 词元_结构 || 全_词元编码 == 词元_类 || 全_词元编码 == 词元_class)
+        node->syn_type = g_tok_code;
+        if (g_tok_code == KW_STRUCT || g_tok_code == KW_STRUCT_CN || g_tok_code == KW_CLASS_CN || g_tok_code == KW_CLASS)
         {
-            取下个单词();
-            if (全_词元编码 == 标识类型_标识符)
+            lex_next();
+            if (g_tok_code == IDT_IDENT)
             {
-                节点->类型单词 = 全_词元表尾;
-                节点->类型名 = 全_词元表尾->字符串;
-                取下个单词();
+                node->type_sym = g_sym_tail;
+                node->type_name = g_sym_tail->str;
+                lex_next();
             }
         }else
         {
-            取下个单词();
+            lex_next();
         }
     }
 }
 
-/* 函数指针声明符: 进入时当前词元为 '(', 解析 (*名)(参数类型列表); 声明节点已含返回类型 */
-void 解析函数指针声明符(struct 语法树节点结构 *声明)
+void parse_fptr_decl(struct node_t *decl)
 {
-    struct 语法树节点结构 *参数;
-    int 数量;
-    取下个单词();
-    if (全_词元编码 != 标点_星号) { printf("%d: 函数指针声明符应为 (*名)\n", 全_行号); exit(-1); }
-    取下个单词();
-    if (全_词元编码 != 标识类型_标识符) { printf("%d: 函数指针声明符缺少名字\n", 全_行号); exit(-1); }
-    声明->单词 = 全_词元表尾;
-    声明->值 = 全_词元表尾->字符串;
-    取下个单词();
-    if (全_词元编码 != ')') { printf("%d: 函数指针声明符应为 (*名)\n", 全_行号); exit(-1); }
-    取下个单词();
-    if (全_词元编码 != '(') { printf("%d: 函数指针声明符缺少参数类型列表\n", 全_行号); exit(-1); }
-    取下个单词();
-    数量 = 0;
-    while (全_词元编码 != ')')
+    struct node_t *param;
+    int count;
+    lex_next();
+    if (g_tok_code != TK_STAR) { printf("%d: function pointer declarator must be (*name)\n", g_line); exit(-1); }
+    lex_next();
+    if (g_tok_code != IDT_IDENT) { printf("%d: function pointer declarator is missing a name\n", g_line); exit(-1); }
+    decl->sym = g_sym_tail;
+    decl->val = g_sym_tail->str;
+    lex_next();
+    if (g_tok_code != ')') { printf("%d: function pointer declarator must be (*name)\n", g_line); exit(-1); }
+    lex_next();
+    if (g_tok_code != '(') { printf("%d: function pointer declarator is missing a parameter type list\n", g_line); exit(-1); }
+    lex_next();
+    count = 0;
+    while (g_tok_code != ')')
     {
-        if (!全_词元编码) { printf("%d: 函数指针参数列表未闭合\n", 全_行号); exit(-1); }
-        参数 = 创建语法树节点(节点_变量声明, "");
-        解析类型名_语法(参数);
-        if (!参数->语法类型) { printf("%d: 函数指针参数应为类型名\n", 全_行号); exit(-1); }
-        while (全_词元编码 == 标点_星号) { 取下个单词(); }
-        ++数量;
-        if (全_词元编码 == ',') 取下个单词();
-        else if (全_词元编码 != ')') { printf("%d: 函数指针参数之间应为逗号\n", 全_行号); exit(-1); }
+        if (!g_tok_code) { printf("%d: function pointer parameter list is not closed\n", g_line); exit(-1); }
+        param = node_new(ND_VAR_DECL, "");
+        parse_type_name(param);
+        if (!param->syn_type) { printf("%d: function pointer parameters must be type names\n", g_line); exit(-1); }
+        while (g_tok_code == TK_STAR) { lex_next(); }
+        ++count;
+        if (g_tok_code == ',') lex_next();
+        else if (g_tok_code != ')') { printf("%d: expected ',' between function pointer parameters\n", g_line); exit(-1); }
     }
-    取下个单词();
-    声明->函数参数数量 = 数量 ? 数量 : -2;
-}
-/* 还原各二元运算符右操作数的解析级别，保持原有结合性（==与!=同级、<系同级、<<与>>同级、* / %同级） */
-int 二元右优先级(int 词元)
-{
-    if (词元 == 标点_双等号 || 词元 == 标点_不等号){return 标点_小于号;}
-    if (词元 >= 标点_小于号 && 词元 <= 标点_大于等于号){return 标点_按位左移;}
-    if (词元 == 标点_按位左移 || 词元 == 标点_按位右移){return 标点_加号;}
-    if (词元 >= 标点_星号 && 词元 <= 标点_百分号){return 标点_自增号;}
-    return 词元 + 1;
+    lex_next();
+    decl->fn_argc = count ? count : -2;
 }
 
-void 修补标签()
+int binary_right_prec(int token)
 {
-    struct 标签结构 *标签, *临时标签;
-    struct label修补结构 *标签修补, *临时修补;
+    if (token == TK_EQ || token == TK_NE){return TK_LT;}
+    if (token >= TK_LT && token <= TK_GE){return TK_SHL;}
+    if (token == TK_SHL || token == TK_SHR){return TK_PLUS;}
+    if (token >= TK_STAR && token <= TK_PCT){return TK_INC;}
+    return token + 1;
+}
 
-    struct 函数修补结构 *函数修补,*临时函数修补;
+void patch_label()
+{
+    struct label_t *label, *tmp_label;
+    struct label_patch_t *label_patch, *tmp_patch;
 
-    标签 = 全_标签列表;
-    while (标签)
+    struct patch_t *patch_fn,*tmp_func_patch;
+
+    label = g_labels;
+    while (label)
     {
-        if (!标签->是否已定义 && 标签->待修补应用点列表)
+        if (!label->is_defined && label->pending_patches)
         {
-            printf("错误: 未定义的标签 '%s' (跳转自第%d行)\n", 标签->名称, 标签->待修补应用点列表->行号);
+            printf("error: undefined label '%s' (jumped from line %d)\n", label->name, label->pending_patches->line);
             exit(-1);
         }
-        标签修补 = 标签->待修补应用点列表;
-        while (标签修补)
+        label_patch = label->pending_patches;
+        while (label_patch)
         {
-            临时修补 = 标签修补;
-            标签修补 = 标签修补->下个修补点;
-            free(临时修补);
+            tmp_patch = label_patch;
+            label_patch = label_patch->next_patch;
+            free(tmp_patch);
         }
-        临时标签 = 标签;
-        标签 = 标签->下个标签;
-        free(临时标签->名称);
-        free(临时标签);
+        tmp_label = label;
+        label = label->next_label;
+        free(tmp_label->name);
+        free(tmp_label);
     }
-    全_标签列表 = ((void *)0);
+    g_labels = ((void *)0);
 
-    // 回填未解析的函数引用
-    函数修补 = 全_函数修补列表;
-    while (函数修补)
+    patch_fn = g_func_patches;
+    while (patch_fn)
     {
-        if (!函数修补->函数标识符->是否已定义)
+        if (!patch_fn->func_ident->is_defined)
         {
-            printf("错误: 函数 '%s' 已声明但未定义 (引用自第%d行)\n", 函数修补->函数标识符->字符串, 函数修补->行号);
+            printf("error: function '%s' is declared but not defined (referenced from line %d)\n", patch_fn->func_ident->str, patch_fn->line);
             exit(-1);
         }
-        *(函数修补->地址) = 函数修补->函数标识符->地址;
-        临时函数修补 = 函数修补;
-        函数修补 = 函数修补->下个待修补引用点;
-        free(临时函数修补);
+        *(patch_fn->addr) = patch_fn->func_ident->addr;
+        tmp_func_patch = patch_fn;
+        patch_fn = patch_fn->next_pending_ref;
+        free(tmp_func_patch);
     }
-    全_函数修补列表 = ((void *)0);
+    g_func_patches = ((void *)0);
 }
 
-/* 纯语法: 参数列表 → 变量声明节点块, 不绑定符号表 */
-struct 语法树节点结构 *解析函数参数_树()
+struct node_t *parse_func_params()
 {
-    struct 语法树节点结构 *块, *声明;
-    块 = 创建语法树节点(节点_块, "");
-    取下个单词(); // 跳过 '('
-    while (全_词元编码 != ')')
+    struct node_t *blk, *decl;
+    blk = node_new(ND_BLOCK, "");
+    lex_next();
+    while (g_tok_code != ')')
     {
-        if (!全_词元编码) { printf("%d: 参数列表未闭合, 应为 ')'\n", 全_行号); exit(-1); }
-        声明 = 创建语法树节点(节点_变量声明, "");
-        解析类型名_语法(声明);
-        if ((声明->语法类型 == 词元_struct || 声明->语法类型 == 词元_结构 || 声明->语法类型 == 词元_类 || 声明->语法类型 == 词元_class) && !声明->类型单词)
+        if (!g_tok_code) { printf("%d: parameter list not closed, expected ')'\n", g_line); exit(-1); }
+        decl = node_new(ND_VAR_DECL, "");
+        parse_type_name(decl);
+        if ((decl->syn_type == KW_STRUCT || decl->syn_type == KW_STRUCT_CN || decl->syn_type == KW_CLASS_CN || decl->syn_type == KW_CLASS) && !decl->type_sym)
         {
-            printf("%d: 错误的结构体声明 \n", 全_行号);
+            printf("%d: bad struct declaration\n", g_line);
             exit(-1);
         }
-        while (全_词元编码 == 标点_星号)
+        while (g_tok_code == TK_STAR)
         {
-            取下个单词();
-            声明->指针层数 = 声明->指针层数 + 1;
+            lex_next();
+            decl->ptr_depth = decl->ptr_depth + 1;
         }
-        if (全_词元编码 == '(')
+        if (g_tok_code == '(')
         {
-            解析函数指针声明符(声明);
+            parse_fptr_decl(decl);
         }else
         {
-            if (全_词元编码 != 标识类型_标识符)
+            if (g_tok_code != IDT_IDENT)
             {
-                printf("%d: 错误的参数声明 \n", 全_行号);
+                printf("%d: bad parameter declaration\n", g_line);
                 exit(-1);
             }
-            声明->单词 = 全_词元表尾;
-            声明->值 = 全_词元表尾->字符串;
-            取下个单词();
+            decl->sym = g_sym_tail;
+            decl->val = g_sym_tail->str;
+            lex_next();
         }
 
-        添加子节点(块, 声明);
-        if (全_词元编码 == ',')
-        取下个单词();
-        else if (全_词元编码 != ')')
-        { printf("%d: 参数之间应为逗号\n", 全_行号); exit(-1); }
+        node_add_child(blk, decl);
+        if (g_tok_code == ',')
+        lex_next();
+        else if (g_tok_code != ')')
+        { printf("%d: expected ',' between parameters\n", g_line); exit(-1); }
     }
-    取下个单词(); // 跳过 ')'
-    return 块;
+    lex_next();
+    return blk;
 }
 
-/* 纯语法: 类定义体 → 类定义节点; 名字后跟 '(' 为方法, 否则为字段; 方法名修饰为 类名.方法名 */
-void 解析类定义_语法(struct 语法树节点结构 *组)
+void parse_class_def(struct node_t *grp)
 {
-    struct 语法树节点结构 *定义, *模板, *成员, *函数节点, *参数块, *体块, *声明;
-    struct 标识符结构 *临时尾;
-    int 临时编码;
-    char *名称;
+    struct node_t *def, *tmpl, *member, *func_node, *param_blk, *body_blk, *decl;
+    struct sym_t *tmp_tail;
+    int tmp_code;
+    char *name;
 
-    if (!组->类型单词) { printf("%d: 类定义需要名称\n", 全_行号); exit(-1); }
-    定义 = 创建语法树节点(节点_类定义, 组->类型名);
-    定义->类型单词 = 组->类型单词;
-    定义->类型名 = 组->类型名;
-    if (全_词元编码 == 词元_继承 || 全_词元编码 == 词元_extern)
+    if (!grp->type_sym) { printf("%d: class definition needs a name\n", g_line); exit(-1); }
+    def = node_new(ND_CLASS_DEF, grp->type_name);
+    def->type_sym = grp->type_sym;
+    def->type_name = grp->type_name;
+    if (g_tok_code == KW_INHERIT || g_tok_code == KW_EXTERN)
     {
-        取下个单词();
-        if (全_词元编码 != 标识类型_标识符) { printf("%d: 继承 之后应为父类名\n", 全_行号); exit(-1); }
-        定义->父类单词 = 全_词元表尾;
-        取下个单词();
+        lex_next();
+        if (g_tok_code != IDT_IDENT) { printf("%d: expected a parent class name after 'inherit'\n", g_line); exit(-1); }
+        def->parent_sym = g_sym_tail;
+        lex_next();
     }
-    if (全_词元编码 != '{') { printf("%d: 类定义缺少 '{'\n", 全_行号); exit(-1); }
-    取下个单词();
-    while (全_词元编码 != '}')
+    if (g_tok_code != '{') { printf("%d: class definition is missing '{'\n", g_line); exit(-1); }
+    lex_next();
+    while (g_tok_code != '}')
     {
-        if (!全_词元编码) { printf("%d: 类定义未闭合, 应为 '}'\n", 全_行号); exit(-1); }
-        模板 = 创建语法树节点(节点_变量声明, "");
-        解析类型名_语法(模板);
-        if ((模板->语法类型 == 词元_struct || 模板->语法类型 == 词元_结构 || 模板->语法类型 == 词元_类 || 模板->语法类型 == 词元_class) && !模板->类型单词)
-        { printf("%d: 错误的类型声明 \n", 全_行号); exit(-1); }
-        while (全_词元编码 != ';')
+        if (!g_tok_code) { printf("%d: class definition not closed, expected '}'\n", g_line); exit(-1); }
+        tmpl = node_new(ND_VAR_DECL, "");
+        parse_type_name(tmpl);
+        if ((tmpl->syn_type == KW_STRUCT || tmpl->syn_type == KW_STRUCT_CN || tmpl->syn_type == KW_CLASS_CN || tmpl->syn_type == KW_CLASS) && !tmpl->type_sym)
+        { printf("%d: bad type declaration\n", g_line); exit(-1); }
+        while (g_tok_code != ';')
         {
-            成员 = 创建语法树节点(节点_变量声明, "");
-            成员->语法类型 = 模板->语法类型;
-            成员->类型名 = 模板->类型名;
-            成员->类型单词 = 模板->类型单词;
-            while (全_词元编码 == 标点_星号)
+            member = node_new(ND_VAR_DECL, "");
+            member->syn_type = tmpl->syn_type;
+            member->type_name = tmpl->type_name;
+            member->type_sym = tmpl->type_sym;
+            while (g_tok_code == TK_STAR)
             {
-                取下个单词();
-                成员->指针层数 = 成员->指针层数 + 1;
+                lex_next();
+                member->ptr_depth = member->ptr_depth + 1;
             }
-            if (全_词元编码 == '(')
+            if (g_tok_code == '(')
             {
-                解析函数指针声明符(成员);
+                parse_fptr_decl(member);
             }else
             {
-                if (全_词元编码 != 标识类型_标识符)
-                { printf("%d: 无效的类成员定义 \n", 全_行号); exit(-1); }
-                成员->单词 = 全_词元表尾;
-                成员->值 = 全_词元表尾->字符串;
-                取下个单词();
-                if (全_词元编码 == '(')
+                if (g_tok_code != IDT_IDENT)
+                { printf("%d: invalid class member definition\n", g_line); exit(-1); }
+                member->sym = g_sym_tail;
+                member->val = g_sym_tail->str;
+                lex_next();
+                if (g_tok_code == '(')
                 {
-                    函数节点 = 创建语法树节点(节点_函数定义, 成员->值);
-                    函数节点->语法类型 = 模板->语法类型;
-                    函数节点->类型名 = 模板->类型名;
-                    函数节点->类型单词 = 模板->类型单词;
-                    函数节点->指针层数 = 成员->指针层数;
-                    参数块 = 解析函数参数_树();
-                    函数节点->标志 = 参数块->子节点数量;
-                    添加子节点(函数节点, 参数块);
-                    if (全_词元编码 != '{') { printf("%d: 类方法必须内联定义\n", 全_行号); exit(-1); }
-                    取下个单词();
-                    while (是类型词元(全_词元编码))
+                    func_node = node_new(ND_FUNC_DEF, member->val);
+                    func_node->syn_type = tmpl->syn_type;
+                    func_node->type_name = tmpl->type_name;
+                    func_node->type_sym = tmpl->type_sym;
+                    func_node->ptr_depth = member->ptr_depth;
+                    param_blk = parse_func_params();
+                    func_node->flag = param_blk->child_count;
+                    node_add_child(func_node, param_blk);
+                    if (g_tok_code != '{') { printf("%d: class methods must be defined inline\n", g_line); exit(-1); }
+                    lex_next();
+                    while (is_type_token(g_tok_code))
                     {
-                        模板 = 创建语法树节点(节点_变量声明, "");
-                        解析类型名_语法(模板);
-                        if ((模板->语法类型 == 词元_struct || 模板->语法类型 == 词元_结构 || 模板->语法类型 == 词元_类 || 模板->语法类型 == 词元_class) && !模板->类型单词)
-                        { printf("%d: 错误的结构体声明 \n", 全_行号); exit(-1); }
-                        while (全_词元编码 != ';')
+                        tmpl = node_new(ND_VAR_DECL, "");
+                        parse_type_name(tmpl);
+                        if ((tmpl->syn_type == KW_STRUCT || tmpl->syn_type == KW_STRUCT_CN || tmpl->syn_type == KW_CLASS_CN || tmpl->syn_type == KW_CLASS) && !tmpl->type_sym)
+                        { printf("%d: bad struct declaration\n", g_line); exit(-1); }
+                        while (g_tok_code != ';')
                         {
-                            声明 = 创建语法树节点(节点_变量声明, "");
-                            声明->语法类型 = 模板->语法类型;
-                            声明->类型名 = 模板->类型名;
-                            声明->类型单词 = 模板->类型单词;
-                            while (全_词元编码 == 标点_星号)
+                            decl = node_new(ND_VAR_DECL, "");
+                            decl->syn_type = tmpl->syn_type;
+                            decl->type_name = tmpl->type_name;
+                            decl->type_sym = tmpl->type_sym;
+                            while (g_tok_code == TK_STAR)
                             {
-                                取下个单词();
-                                声明->指针层数 = 声明->指针层数 + 1;
+                                lex_next();
+                                decl->ptr_depth = decl->ptr_depth + 1;
                             }
-                            if (全_词元编码 == '(')
+                            if (g_tok_code == '(')
                             {
-                                解析函数指针声明符(声明);
+                                parse_fptr_decl(decl);
                             }else
                             {
-                                if (全_词元编码 != 标识类型_标识符)
-                                { printf("%d: 错误的局部变量声明 \n", 全_行号); exit(-1); }
-                                声明->单词 = 全_词元表尾;
-                                声明->值 = 全_词元表尾->字符串;
-                                取下个单词();
+                                if (g_tok_code != IDT_IDENT)
+                                { printf("%d: bad local variable declaration\n", g_line); exit(-1); }
+                                decl->sym = g_sym_tail;
+                                decl->val = g_sym_tail->str;
+                                lex_next();
                             }
-                            添加子节点(参数块, 声明);
-                            if (全_词元编码 == ',')
-                            取下个单词();
-                            else if (全_词元编码 != ';')
-                            { printf("%d: 局部变量之间应为逗号\n", 全_行号); exit(-1); }
+                            node_add_child(param_blk, decl);
+                            if (g_tok_code == ',')
+                            lex_next();
+                            else if (g_tok_code != ';')
+                            { printf("%d: expected ',' between local variables\n", g_line); exit(-1); }
                         }
-                        取下个单词();
+                        lex_next();
                     }
-                    体块 = 创建语法树节点(节点_块, "");
-                    while (全_词元编码 != '}')
+                    body_blk = node_new(ND_BLOCK, "");
+                    while (g_tok_code != '}')
                     {
-                    if (!全_词元编码) { printf("%d: 方法体未闭合, 应为 '}'\n", 全_行号); exit(-1); }
-                    添加子节点(体块, 解析语句_树());
+                    if (!g_tok_code) { printf("%d: method body not closed, expected '}'\n", g_line); exit(-1); }
+                    node_add_child(body_blk, parse_stmt());
                     }
-                    取下个单词();
-                    添加子节点(函数节点, 体块);
-                    名称 = malloc(strlen(组->类型名) + strlen(成员->值) + 2);
-                    if (!名称) { printf("内存不足: 方法名修饰\n"); exit(-1); }
-                    strcpy(名称, 组->类型名);
-                    strcat(名称, ".");
-                    strcat(名称, 成员->值);
-                    临时编码 = 全_词元编码;
-                    临时尾 = 全_词元表尾;
-                    词元表插入词元(名称);
-                    函数节点->单词 = 全_词元表尾;
-                    全_词元编码 = 临时编码;
-                    全_词元表尾 = 临时尾;
-                    free(名称);
-                    添加子节点(定义, 函数节点);
-                    goto 类成员结束;
+                    lex_next();
+                    node_add_child(func_node, body_blk);
+                    name = malloc(strlen(grp->type_name) + strlen(member->val) + 2);
+                    if (!name) { printf("out of memory: method name mangling\n"); exit(-1); }
+                    strcpy(name, grp->type_name);
+                    strcat(name, ".");
+                    strcat(name, member->val);
+                    tmp_code = g_tok_code;
+                    tmp_tail = g_sym_tail;
+                    sym_add_token(name);
+                    func_node->sym = g_sym_tail;
+                    g_tok_code = tmp_code;
+                    g_sym_tail = tmp_tail;
+                    free(name);
+                    node_add_child(def, func_node);
+                    goto end_class_members;
                 }
             }
-            添加子节点(定义, 成员);
-            if (全_词元编码 == ',')
-            取下个单词();
-            else if (全_词元编码 != ';')
-            { printf("%d: 类字段之间应为逗号\n", 全_行号); exit(-1); }
+            node_add_child(def, member);
+            if (g_tok_code == ',')
+            lex_next();
+            else if (g_tok_code != ';')
+            { printf("%d: expected ',' between class fields\n", g_line); exit(-1); }
         }
-        取下个单词(); // 跳过 ';'
-        类成员结束: ;
+        lex_next();
+        end_class_members: ;
     }
-    取下个单词(); // 跳过 '}'
-    添加子节点(组, 定义);
+    lex_next();
+    node_add_child(grp, def);
 }
 
-
-/* 纯语法: 顶层类型/结构定义/枚举定义 → 声明组节点, 编号分配与成员布局推迟到语义期 */
-void 解析顶层类型(struct 语法树节点结构 *组)
+void parse_toplevel(struct node_t *grp)
 {
-    struct 语法树节点结构 *定义, *模板, *成员;
-    int 符号;
-    if (全_词元编码 == 词元_struct || 全_词元编码 == 词元_结构)
+    struct node_t *def, *tmpl, *member;
+    int sign;
+    if (g_tok_code == KW_STRUCT || g_tok_code == KW_STRUCT_CN)
     {
-        组->语法类型 = 全_词元编码;
-        取下个单词();
-        if (全_词元编码 == 标识类型_标识符)
+        grp->syn_type = g_tok_code;
+        lex_next();
+        if (g_tok_code == IDT_IDENT)
         {
-            组->类型单词 = 全_词元表尾;
-            组->类型名 = 全_词元表尾->字符串;
-            取下个单词();
+            grp->type_sym = g_sym_tail;
+            grp->type_name = g_sym_tail->str;
+            lex_next();
         }
-        if (全_词元编码 == '{')
+        if (g_tok_code == '{')
         {
-            定义 = 创建语法树节点(节点_结构定义, "");
-            定义->类型单词 = 组->类型单词;
-            定义->类型名 = 组->类型名;
-            取下个单词();
-            while (全_词元编码 != '}')
+            def = node_new(ND_STRUCT_DEF, "");
+            def->type_sym = grp->type_sym;
+            def->type_name = grp->type_name;
+            lex_next();
+            while (g_tok_code != '}')
             {
-                if (!全_词元编码) { printf("%d: 结构体定义未闭合, 应为 '}'\n", 全_行号); exit(-1); }
-                模板 = 创建语法树节点(节点_变量声明, "");
-                解析类型名_语法(模板);
-                if ((模板->语法类型 == 词元_struct || 模板->语法类型 == 词元_结构 || 模板->语法类型 == 词元_类 || 模板->语法类型 == 词元_class) && !模板->类型单词)
+                if (!g_tok_code) { printf("%d: struct definition not closed, expected '}'\n", g_line); exit(-1); }
+                tmpl = node_new(ND_VAR_DECL, "");
+                parse_type_name(tmpl);
+                if ((tmpl->syn_type == KW_STRUCT || tmpl->syn_type == KW_STRUCT_CN || tmpl->syn_type == KW_CLASS_CN || tmpl->syn_type == KW_CLASS) && !tmpl->type_sym)
                 {
-                    printf("%d: 错误的结构体声明 \n", 全_行号);
+                    printf("%d: bad struct declaration\n", g_line);
                     exit(-1);
                 }
-                while (全_词元编码 != ';')
+                while (g_tok_code != ';')
                 {
-                    成员 = 创建语法树节点(节点_变量声明, "");
-                    成员->语法类型 = 模板->语法类型;
-                    成员->类型名 = 模板->类型名;
-                    成员->类型单词 = 模板->类型单词;
-                    while (全_词元编码 == 标点_星号)
+                    member = node_new(ND_VAR_DECL, "");
+                    member->syn_type = tmpl->syn_type;
+                    member->type_name = tmpl->type_name;
+                    member->type_sym = tmpl->type_sym;
+                    while (g_tok_code == TK_STAR)
                     {
-                        取下个单词();
-                        成员->指针层数 = 成员->指针层数 + 1;
+                        lex_next();
+                        member->ptr_depth = member->ptr_depth + 1;
                     }
-                    if (全_词元编码 == '(')
+                    if (g_tok_code == '(')
                     {
-                        解析函数指针声明符(成员);
+                        parse_fptr_decl(member);
                     }else
                     {
-                        if (全_词元编码 != 标识类型_标识符)
+                        if (g_tok_code != IDT_IDENT)
                         {
-                        printf("%d: 无效的结构体成员定义 \n", 全_行号);
+                        printf("%d: invalid struct member definition\n", g_line);
                         exit(-1);
                         }
-                        成员->单词 = 全_词元表尾;
-                        成员->值 = 全_词元表尾->字符串;
-                        取下个单词();
+                        member->sym = g_sym_tail;
+                        member->val = g_sym_tail->str;
+                        lex_next();
                     }
-                    添加子节点(定义, 成员);
-                    if (全_词元编码 == ',')
-                    取下个单词();
-                    else if (全_词元编码 != ';')
-                    { printf("%d: 结构体成员之间应为逗号\n", 全_行号); exit(-1); }
+                    node_add_child(def, member);
+                    if (g_tok_code == ',')
+                    lex_next();
+                    else if (g_tok_code != ';')
+                    { printf("%d: expected ',' between struct members\n", g_line); exit(-1); }
                 }
-                取下个单词(); // 跳过 ';'
+                lex_next();
             }
-            取下个单词(); // 跳过 '}'
-            添加子节点(组, 定义);
+            lex_next();
+            node_add_child(grp, def);
         }
     }
-    else if (全_词元编码 == 词元_类 || 全_词元编码 == 词元_class)
+    else if (g_tok_code == KW_CLASS_CN || g_tok_code == KW_CLASS)
     {
-        组->语法类型 = 全_词元编码;
-        取下个单词();
-        if (全_词元编码 == 标识类型_标识符)
+        grp->syn_type = g_tok_code;
+        lex_next();
+        if (g_tok_code == IDT_IDENT)
         {
-            组->类型单词 = 全_词元表尾;
-            组->类型名 = 全_词元表尾->字符串;
-            取下个单词();
+            grp->type_sym = g_sym_tail;
+            grp->type_name = g_sym_tail->str;
+            lex_next();
         }
-        if (全_词元编码 == '{' || 全_词元编码 == 词元_继承 || 全_词元编码 == 词元_extern)
+        if (g_tok_code == '{' || g_tok_code == KW_INHERIT || g_tok_code == KW_EXTERN)
         {
-            解析类定义_语法(组);
+            parse_class_def(grp);
         }
     }
-    else if (全_词元编码 == 词元_enum || 全_词元编码 == 词元_枚举)
+    else if (g_tok_code == KW_ENUM || g_tok_code == KW_ENUM_CN)
     {
-        组->语法类型 = 全_词元编码;
-        取下个单词();
-        if (全_词元编码 != '{')
-        取下个单词();
-        if (全_词元编码 == '{')
+        grp->syn_type = g_tok_code;
+        lex_next();
+        if (g_tok_code != '{')
+        lex_next();
+        if (g_tok_code == '{')
         {
-            定义 = 创建语法树节点(节点_枚举定义, "");
-            取下个单词();
-            while (全_词元编码 != '}')
+            def = node_new(ND_ENUM_DEF, "");
+            lex_next();
+            while (g_tok_code != '}')
             {
-                if (!全_词元编码) { printf("%d: 枚举定义未闭合, 应为 '}'\n", 全_行号); exit(-1); }
-                if (全_词元编码 != 标识类型_标识符)
+                if (!g_tok_code) { printf("%d: enum definition not closed, expected '}'\n", g_line); exit(-1); }
+                if (g_tok_code != IDT_IDENT)
                 {
-                    printf("%d: 无效的枚举成员标识符 %d\n", 全_行号, 全_词元编码);
+                    printf("%d: invalid enum member identifier %d\n", g_line, g_tok_code);
                     exit(-1);
                 }
-                成员 = 创建语法树节点(节点_变量声明, 全_词元表尾->字符串);
-                成员->单词 = 全_词元表尾;
-                取下个单词();
-                if (全_词元编码 == 标点_赋值号)
+                member = node_new(ND_VAR_DECL, g_sym_tail->str);
+                member->sym = g_sym_tail;
+                lex_next();
+                if (g_tok_code == TK_ASSIGN)
                 {
-                    取下个单词();
-                    符号 = 1;
-                    if (全_词元编码 == 标点_减号)
+                    lex_next();
+                    sign = 1;
+                    if (g_tok_code == TK_MINUS)
                     {
-                        符号 = -1;
-                        取下个单词();
-                    }else if (全_词元编码 == 标点_加号)
+                        sign = -1;
+                        lex_next();
+                    }else if (g_tok_code == TK_PLUS)
                     {
-                        取下个单词();
+                        lex_next();
                     }
-                    if (全_词元编码 != 标识类型_数字)
+                    if (g_tok_code != IDT_NUM)
                     {
-                        printf("%d: 无效的枚举初始值\n", 全_行号);
+                        printf("%d: invalid enum initializer\n", g_line);
                         exit(-1);
                     }
-                    成员->标志 = 1;
-                    成员->操作数 = 符号 * 全_单词的值;
-                    取下个单词();
+                    member->flag = 1;
+                    member->operand = sign * g_word_val;
+                    lex_next();
                 }
-                添加子节点(定义, 成员);
-                if (全_词元编码 == ',')
-                取下个单词();
-                else if (全_词元编码 != '}')
-                { printf("%d: 枚举成员之间应为逗号\n", 全_行号); exit(-1); }
+                node_add_child(def, member);
+                if (g_tok_code == ',')
+                lex_next();
+                else if (g_tok_code != '}')
+                { printf("%d: expected ',' between enum members\n", g_line); exit(-1); }
             }
-            取下个单词(); // 跳过 '}'
-            添加子节点(组, 定义);
+            lex_next();
+            node_add_child(grp, def);
         }
     }
-    else if (是类型词元(全_词元编码))
+    else if (is_type_token(g_tok_code))
     {
-        组->语法类型 = 全_词元编码;
-        取下个单词();
+        grp->syn_type = g_tok_code;
+        lex_next();
     }
 }
 
-
-/* 纯语法表达式解析: 只建树, 不查符号表/不推类型/不算偏移/不写数据段 */
-struct 语法树节点结构 *解析表达式_树(int 优先级)
+struct node_t *parse_expr(int prec)
 {
-    int t, j, 运算, 旧长;
-    char *新值;
-    struct 语法树节点结构 *节点, *右;
-    struct 标识符结构 *正在解析的单词;
+    int t, j, arith, old_len;
+    char *new_val;
+    struct node_t *node, *right;
+    struct sym_t *cur_sym;
 
-    节点 = ((void *)0);
-    switch (全_词元编码)
+    node = ((void *)0);
+    switch (g_tok_code)
     {
-        case 标识类型_标识符:
+        case IDT_IDENT:
 
-            正在解析的单词 = 全_词元表尾;
-            取下个单词();
-            if (全_词元编码 == '(')
+            cur_sym = g_sym_tail;
+            lex_next();
+            if (g_tok_code == '(')
             {
-                节点 = 创建语法树节点(节点_调用, 正在解析的单词->字符串);
-                节点->单词 = 正在解析的单词;
-                取下个单词();
+                node = node_new(ND_CALL, cur_sym->str);
+                node->sym = cur_sym;
+                lex_next();
                 t = 0;
-                while (全_词元编码 != ')')
+                while (g_tok_code != ')')
                 {
-                    if (!全_词元编码) { printf("%d: 实参列表未闭合, 应为 ')'\n", 全_行号); exit(-1); }
-                    添加子节点(节点, 解析表达式_树(标点_赋值号)); ++t;
-                    if (全_词元编码 == ',')取下个单词();
-                    else if (全_词元编码 != ')')
-                    { printf("%d: 实参之间应为逗号\n", 全_行号); exit(-1); }
+                    if (!g_tok_code) { printf("%d: argument list not closed, expected ')'\n", g_line); exit(-1); }
+                    node_add_child(node, parse_expr(TK_ASSIGN)); ++t;
+                    if (g_tok_code == ',')lex_next();
+                    else if (g_tok_code != ')')
+                    { printf("%d: expected ',' between arguments\n", g_line); exit(-1); }
                 }
-                取下个单词();
-                节点->操作数 = t;
+                lex_next();
+                node->operand = t;
             }else
             {
-                节点 = 创建语法树节点(节点_标识符, 正在解析的单词->字符串);
-                节点->单词 = 正在解析的单词;
+                node = node_new(ND_IDENT, cur_sym->str);
+                node->sym = cur_sym;
             }
             break;
 
-        case 词元_新:
-        case 词元_new:
+        case KW_NEW_CN:
+        case KW_NEW:
 
-            取下个单词();
-            if (全_词元编码 != 标识类型_标识符)
-            { printf("%d: 新 之后应为类名\n", 全_行号); exit(-1); }
-            节点 = 创建语法树节点(节点_新建, 全_词元表尾->字符串);
-            节点->类型单词 = 全_词元表尾;
-            节点->类型名 = 全_词元表尾->字符串;
-            取下个单词();
+            lex_next();
+            if (g_tok_code != IDT_IDENT)
+            { printf("%d: expected a class name after 'new'\n", g_line); exit(-1); }
+            node = node_new(ND_NEW, g_sym_tail->str);
+            node->type_sym = g_sym_tail;
+            node->type_name = g_sym_tail->str;
+            lex_next();
             break;
 
         case 0:
-            printf("%d: 表达式未完成，意外结束\n", 全_行号);
+            printf("%d: incomplete expression, unexpected end\n", g_line);
             exit(-1);
 
-        case 标识类型_数字:
+        case IDT_NUM:
 
-            节点 = 创建语法树节点(节点_整数字面量, "");
-            节点->操作数 = 全_单词的值;
-            取下个单词();
+            node = node_new(ND_INT_LIT, "");
+            node->operand = g_word_val;
+            lex_next();
             break;
 
         case '"':
 
-            节点 = 创建语法树节点(节点_字符串字面量, "");
-            节点->文本长度 = 全_单词的值;
-            节点->值 = malloc(节点->文本长度 + 1);
+            node = node_new(ND_STR_LIT, "");
+            node->text_len = g_word_val;
+            node->val = malloc(node->text_len + 1);
             t = 0;
-            while (t < 节点->文本长度) { 节点->值[t] = 全_字符串缓冲[t]; ++t; }
-            节点->值[节点->文本长度] = 0;
-            取下个单词();
-            while (全_词元编码 == '"')
+            while (t < node->text_len) { node->val[t] = g_str_buf[t]; ++t; }
+            node->val[node->text_len] = 0;
+            lex_next();
+            while (g_tok_code == '"')
             {
-                旧长 = 节点->文本长度;
-                新值 = malloc(旧长 + 全_单词的值 + 1);
+                old_len = node->text_len;
+                new_val = malloc(old_len + g_word_val + 1);
                 t = 0;
-                while (t < 旧长) { 新值[t] = 节点->值[t]; ++t; }
+                while (t < old_len) { new_val[t] = node->val[t]; ++t; }
                 j = 0;
-                while (j < 全_单词的值) { 新值[旧长 + j] = 全_字符串缓冲[j]; ++j; }
-                新值[旧长 + 全_单词的值] = 0;
-                free(节点->值);
-                节点->值 = 新值;
-                节点->文本长度 = 旧长 + 全_单词的值;
-                取下个单词();
+                while (j < g_word_val) { new_val[old_len + j] = g_str_buf[j]; ++j; }
+                new_val[old_len + g_word_val] = 0;
+                free(node->val);
+                node->val = new_val;
+                node->text_len = old_len + g_word_val;
+                lex_next();
             }
             break;
 
-        case 词元_sizeof:
-        case 词元_取大小:
+        case KW_SIZEOF:
+        case KW_SIZEOF_CN:
 
-            取下个单词();
-            if (全_词元编码 == '(')
+            lex_next();
+            if (g_tok_code == '(')
             {
-                取下个单词();
+                lex_next();
             }else
             {
-                printf("%d: sizeof之后应该跟一个左圆括号。\n", 全_行号);
+                printf("%d: sizeof must be followed by '('\n", g_line);
                 exit(-1);
             }
-            节点 = 创建语法树节点(节点_取大小, "");
-            解析类型名_语法(节点);
-            while (全_词元编码 == 标点_星号) { 取下个单词(); 节点->指针层数 = 节点->指针层数 + 1; }
-            if (全_词元编码 == ')')
+            node = node_new(ND_SIZEOF, "");
+            parse_type_name(node);
+            while (g_tok_code == TK_STAR) { lex_next(); node->ptr_depth = node->ptr_depth + 1; }
+            if (g_tok_code == ')')
             {
-                取下个单词();
+                lex_next();
             }else
             {
-                printf("%d: 此时应该为sizeof的右圆括号。\n", 全_行号);
+                printf("%d: expected ')' after sizeof\n", g_line);
                 exit(-1);
             }
             break;
 
         case '(':
 
-            取下个单词();
-            if (是类型词元(全_词元编码))
+            lex_next();
+            if (is_type_token(g_tok_code))
             {
-                节点 = 创建语法树节点(节点_强转, "");
-                解析类型名_语法(节点);
-                while (全_词元编码 == 标点_星号) { 取下个单词(); 节点->指针层数 = 节点->指针层数 + 1; }
-                if (全_词元编码 == ')')
+                node = node_new(ND_CAST, "");
+                parse_type_name(node);
+                while (g_tok_code == TK_STAR) { lex_next(); node->ptr_depth = node->ptr_depth + 1; }
+                if (g_tok_code == ')')
                 {
-                    取下个单词();
+                    lex_next();
                 }else
                 {
-                    printf("%d: 无效类型转换 \n", 全_行号);
+                    printf("%d: invalid cast\n", g_line);
                     exit(-1);
                 }
-                添加子节点(节点, 解析表达式_树(标点_自增号));
+                node_add_child(node, parse_expr(TK_INC));
             }else
             {
-                节点 = 解析表达式_树(标点_赋值号);
-                if (全_词元编码 == ')')
+                node = parse_expr(TK_ASSIGN);
+                if (g_tok_code == ')')
                 {
-                    取下个单词();
+                    lex_next();
                 }else
                 {
-                    printf("%d: 应为右圆括号 \n", 全_行号);
+                    printf("%d: expected ')'\n", g_line);
                     exit(-1);
                 }
             }
             break;
 
-        case 标点_星号:
+        case TK_STAR:
 
-            取下个单词();
-            节点 = 创建语法树节点(节点_一元表达式, "*");
-            节点->操作数 = 标点_星号;
-            添加子节点(节点, 解析表达式_树(标点_自增号));
+            lex_next();
+            node = node_new(ND_UNARY, "*");
+            node->operand = TK_STAR;
+            node_add_child(node, parse_expr(TK_INC));
             break;
 
-        case 标点_按位与:
+        case TK_AMP:
 
-            取下个单词();
-            节点 = 创建语法树节点(节点_一元表达式, "&");
-            节点->操作数 = 标点_按位与;
-            添加子节点(节点, 解析表达式_树(标点_自增号));
+            lex_next();
+            node = node_new(ND_UNARY, "&");
+            node->operand = TK_AMP;
+            node_add_child(node, parse_expr(TK_INC));
             break;
 
         case '!':
 
-            取下个单词();
-            节点 = 创建语法树节点(节点_一元表达式, "!");
-            节点->操作数 = '!';
-            添加子节点(节点, 解析表达式_树(标点_自增号));
+            lex_next();
+            node = node_new(ND_UNARY, "!");
+            node->operand = '!';
+            node_add_child(node, parse_expr(TK_INC));
             break;
 
         case '~':
 
-            取下个单词();
-            节点 = 创建语法树节点(节点_一元表达式, "~");
-            节点->操作数 = '~';
-            添加子节点(节点, 解析表达式_树(标点_自增号));
+            lex_next();
+            node = node_new(ND_UNARY, "~");
+            node->operand = '~';
+            node_add_child(node, parse_expr(TK_INC));
             break;
 
-        case 标点_加号:
+        case TK_PLUS:
 
-            取下个单词();
-            节点 = 创建语法树节点(节点_一元表达式, "+");
-            节点->操作数 = 标点_加号;
-            添加子节点(节点, 解析表达式_树(标点_自增号));
+            lex_next();
+            node = node_new(ND_UNARY, "+");
+            node->operand = TK_PLUS;
+            node_add_child(node, parse_expr(TK_INC));
             break;
 
-        case 标点_减号:
+        case TK_MINUS:
 
-            取下个单词();
-            if (全_词元编码 == 标识类型_数字)
+            lex_next();
+            if (g_tok_code == IDT_NUM)
             {
-                节点 = 创建语法树节点(节点_整数字面量, "");
-                节点->操作数 = -全_单词的值; 取下个单词();
+                node = node_new(ND_INT_LIT, "");
+                node->operand = -g_word_val; lex_next();
             }else
             {
-                节点 = 创建语法树节点(节点_一元表达式, "-");
-                节点->操作数 = 标点_减号;
-                添加子节点(节点, 解析表达式_树(标点_自增号));
+                node = node_new(ND_UNARY, "-");
+                node->operand = TK_MINUS;
+                node_add_child(node, parse_expr(TK_INC));
             }
             break;
 
-        case 标点_自增号:
-        case 标点_自减号:
+        case TK_INC:
+        case TK_DEC:
 
-            t = 全_词元编码; 取下个单词();
-            节点 = 创建语法树节点(节点_一元表达式, "++/--");
-            节点->操作数 = t;
-            添加子节点(节点, 解析表达式_树(标点_自增号));
+            t = g_tok_code; lex_next();
+            node = node_new(ND_UNARY, "++/--");
+            node->operand = t;
+            node_add_child(node, parse_expr(TK_INC));
             break;
 
-        default: printf("%d: 无效的表达式 \n", 全_行号);exit(-1);
+        default: printf("%d: invalid expression\n", g_line);exit(-1);
     }
-    while (全_词元编码 >= 优先级 || 全_词元编码 == '(')
+    while (g_tok_code >= prec || g_tok_code == '(')
     {
-        运算 = 全_词元编码;
-        switch (运算)
+        arith = g_tok_code;
+        switch (arith)
         {
             case '(':
 
-                取下个单词();
-                右 = 创建语法树节点(节点_间接调用, "");
-                添加子节点(右, 节点);
+                lex_next();
+                right = node_new(ND_INDIRECT_CALL, "");
+                node_add_child(right, node);
                 t = 0;
-                while (全_词元编码 != ')')
+                while (g_tok_code != ')')
                 {
-                    if (!全_词元编码) { printf("%d: 实参列表未闭合, 应为 ')'\n", 全_行号); exit(-1); }
-                    添加子节点(右, 解析表达式_树(标点_赋值号)); ++t;
-                    if (全_词元编码 == ',')取下个单词();
-                    else if (全_词元编码 != ')')
-                    { printf("%d: 实参之间应为逗号\n", 全_行号); exit(-1); }
+                    if (!g_tok_code) { printf("%d: argument list not closed, expected ')'\n", g_line); exit(-1); }
+                    node_add_child(right, parse_expr(TK_ASSIGN)); ++t;
+                    if (g_tok_code == ',')lex_next();
+                    else if (g_tok_code != ')')
+                    { printf("%d: expected ',' between arguments\n", g_line); exit(-1); }
                 }
-                取下个单词();
-                右->操作数 = t;
-                节点 = 右;
+                lex_next();
+                right->operand = t;
+                node = right;
                 break;
 
-            case 标点_问号:
+            case TK_QUESTION:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_条件, "?:");
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_赋值号));
-                if (全_词元编码 == ':')
+                lex_next();
+                right = node_new(ND_COND, "?:");
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_ASSIGN));
+                if (g_tok_code == ':')
                 {
-                    取下个单词();
+                    lex_next();
                 }else
                 {
-                    printf("%d: 条件表达式缺少冒号 \n", 全_行号);
+                    printf("%d: conditional expression is missing ':'\n", g_line);
                     exit(-1);
                 }
-                添加子节点(右, 解析表达式_树(标点_问号));
-                节点 = 右;
+                node_add_child(right, parse_expr(TK_QUESTION));
+                node = right;
                 break;
 
-            case 标点_赋值号:
+            case TK_ASSIGN:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_二元表达式, "=");
-                右->操作数 = 标点_赋值号;
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_赋值号));
-                节点 = 右;
+                lex_next();
+                right = node_new(ND_BINARY, "=");
+                right->operand = TK_ASSIGN;
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_ASSIGN));
+                node = right;
                 break;
 
-            case 标点_逻辑或:
+            case TK_OR:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_二元表达式, "||");
-                右->操作数 = 标点_逻辑或;
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_逻辑与));
-                节点 = 右;
+                lex_next();
+                right = node_new(ND_BINARY, "||");
+                right->operand = TK_OR;
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_AND));
+                node = right;
                 break;
 
-            case 标点_逻辑与:
+            case TK_AND:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_二元表达式, "&&");
-                右->操作数 = 标点_逻辑与;
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_按位或));
-                节点 = 右;
+                lex_next();
+                right = node_new(ND_BINARY, "&&");
+                right->operand = TK_AND;
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_PIPE));
+                node = right;
                 break;
 
-            case 标点_加号:
+            case TK_PLUS:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_二元表达式, "+");
-                右->操作数 = 标点_加号;
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_星号));
-                节点 = 右;
+                lex_next();
+                right = node_new(ND_BINARY, "+");
+                right->operand = TK_PLUS;
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_STAR));
+                node = right;
                 break;
 
-            case 标点_减号:
+            case TK_MINUS:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_二元表达式, "-");
-                右->操作数 = 标点_减号;
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_星号));
-                节点 = 右;
+                lex_next();
+                right = node_new(ND_BINARY, "-");
+                right->operand = TK_MINUS;
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_STAR));
+                node = right;
                 break;
 
-            case 标点_自增号:
-            case 标点_自减号:
+            case TK_INC:
+            case TK_DEC:
 
-                右 = 创建语法树节点(节点_一元表达式, "后缀++/--");
-                右->操作数 = 运算; 右->标志 = 1;
-                添加子节点(右, 节点);
-                节点 = 右;
-                取下个单词();
+                right = node_new(ND_UNARY, "Postfix ++/--");
+                right->operand = arith; right->flag = 1;
+                node_add_child(right, node);
+                node = right;
+                lex_next();
                 break;
 
-            case 标点_圆点:
-            case 标点_右箭头:
+            case TK_DOT:
+            case TK_ARROW:
 
-                取下个单词();
-                if (全_词元编码 != 标识类型_标识符)
+                lex_next();
+                if (g_tok_code != IDT_IDENT)
                 {
-                    printf("%d: 应该是结构体成员 \n", 全_行号);
+                    printf("%d: expected a struct member\n", g_line);
                     exit(-1);
                 }
-                右 = 创建语法树节点(节点_成员, 全_词元表尾->字符串);
-                右->单词 = 全_词元表尾;
-                右->操作数 = 运算; // 暂存 . 或 -> , 语义期换算为成员偏移量
-                添加子节点(右, 节点);
-                节点 = 右;
-                取下个单词();
+                right = node_new(ND_MEMBER, g_sym_tail->str);
+                right->sym = g_sym_tail;
+                right->operand = arith;
+                node_add_child(right, node);
+                node = right;
+                lex_next();
                 break;
 
-            case 标点_左方括号:
+            case TK_LBRACKET:
 
-                取下个单词();
-                右 = 创建语法树节点(节点_下标, "[]");
-                添加子节点(右, 节点);
-                添加子节点(右, 解析表达式_树(标点_赋值号));
-                if (全_词元编码 == ']')
+                lex_next();
+                right = node_new(ND_INDEX, "[]");
+                node_add_child(right, node);
+                node_add_child(right, parse_expr(TK_ASSIGN));
+                if (g_tok_code == ']')
                 {
-                    取下个单词();
+                    lex_next();
                 }else
                 {
-                    printf("%d: 应为右方括号\n", 全_行号);
+                    printf("%d: expected ']'\n", g_line);
                     exit(-1);
                 }
-                节点 = 右;
+                node = right;
                 break;
 
             default:
-                if (运算 >= 标点_按位或 && 运算 <= 标点_百分号)
+                if (arith >= TK_PIPE && arith <= TK_PCT)
                 {
-                    取下个单词();
-                    右 = 创建语法树节点(节点_二元表达式, "二元");
-                    右->操作数 = 运算;
-                    添加子节点(右, 节点);
-                    添加子节点(右, 解析表达式_树(二元右优先级(运算)));
-                    节点 = 右;
+                    lex_next();
+                    right = node_new(ND_BINARY, "Binary");
+                    right->operand = arith;
+                    node_add_child(right, node);
+                    node_add_child(right, parse_expr(binary_right_prec(arith)));
+                    node = right;
                 }else
                 {
-                    printf("%d: 编译错误，编码 =%d\n", 全_行号, 全_词元编码);
+                    printf("%d: compile error, code = %d\n", g_line, g_tok_code);
                     exit(-1);
                 }
         }
     }
-    return 节点;
+    return node;
 }
 
-
-/* 建树版语句解析 */
-struct 语法树节点结构 *解析语句_树()
+struct node_t *parse_stmt()
 {
-    struct 语法树节点结构 *节点;
-    struct 标识符结构 *标识符;
+    struct node_t *node;
+    struct sym_t *ident;
 
-    节点 = ((void *)0);
-    switch (全_词元编码)
+    node = ((void *)0);
+    switch (g_tok_code)
     {
-        case 标识类型_标识符:
+        case IDT_IDENT:
 
-        标识符 = 全_词元表尾;
-        备份_全_源码指针 = 全_源码指针;
-        备份_全_行号 = 全_行号;
-        取下个单词();
-        if (全_词元编码 == ':')
+        ident = g_sym_tail;
+        bak_g_src_ptr = g_src_ptr;
+        bak_g_line = g_line;
+        lex_next();
+        if (g_tok_code == ':')
         {
-            节点 = 创建语法树节点(节点_标签, 标识符->字符串);
-            取下个单词();
-            添加子节点(节点, 解析语句_树());
-            return 节点;
+            node = node_new(ND_LABEL, ident->str);
+            lex_next();
+            node_add_child(node, parse_stmt());
+            return node;
         }else
         {
-            全_源码指针 = 备份_全_源码指针;
-            全_行号 = 备份_全_行号;
-            全_词元编码 = 标识类型_标识符;
-            全_词元表尾 = 标识符;
+            g_src_ptr = bak_g_src_ptr;
+            g_line = bak_g_line;
+            g_tok_code = IDT_IDENT;
+            g_sym_tail = ident;
         }
-        节点 = 创建语法树节点(节点_表达式语句, "");
-        添加子节点(节点, 解析表达式_树(标点_赋值号));
-        if (全_词元编码 == ';')
-        取下个单词();
+        node = node_new(ND_EXPR_STMT, "");
+        node_add_child(node, parse_expr(TK_ASSIGN));
+        if (g_tok_code == ';')
+        lex_next();
         else
         {
-            printf("%d: 应为分号 \n", 全_行号);
+            printf("%d: expected semicolon\n", g_line);
             exit(-1);
         }
-        return 节点;
+        return node;
 
-        case 词元_if:
-        case 词元_如果:
+        case KW_IF:
+        case KW_IF_CN:
 
-        取下个单词();
-        if (全_词元编码 == '(')
-        取下个单词();
+        lex_next();
+        if (g_tok_code == '(')
+        lex_next();
         else
         {
-            printf("%d: 应为左圆括号 \n", 全_行号);
+            printf("%d: expected '('\n", g_line);
             exit(-1);
         }
-        节点 = 创建语法树节点(节点_如果, "");
-        添加子节点(节点, 解析表达式_树(标点_赋值号));
-        if (全_词元编码 == ')')
-        取下个单词();
+        node = node_new(ND_IF, "");
+        node_add_child(node, parse_expr(TK_ASSIGN));
+        if (g_tok_code == ')')
+        lex_next();
         else
         {
-            printf("%d: 应为右圆括号 \n", 全_行号);
+            printf("%d: expected ')'\n", g_line);
             exit(-1);
         }
-        添加子节点(节点, 解析语句_树());
-        if (全_词元编码 == 词元_else || 全_词元编码 == 词元_否则)
+        node_add_child(node, parse_stmt());
+        if (g_tok_code == KW_ELSE || g_tok_code == KW_ELSE_CN)
         {
-            取下个单词();
-            添加子节点(节点, 解析语句_树());
+            lex_next();
+            node_add_child(node, parse_stmt());
         }
-        return 节点;
+        return node;
 
-        case 词元_switch:
-        case 词元_选择:
+        case KW_SWITCH:
+        case KW_SWITCH_CN:
 
-        取下个单词();
-        if (全_词元编码 == '(')
-        取下个单词();
+        lex_next();
+        if (g_tok_code == '(')
+        lex_next();
         else
         {
-            printf("%d: 应为左圆括号 \n", 全_行号);
+            printf("%d: expected '('\n", g_line);
             exit(-1);
         }
-        节点 = 创建语法树节点(节点_选择, "");
-        添加子节点(节点, 解析表达式_树(标点_赋值号));
-        if (全_词元编码 == ')')
-        取下个单词();
+        node = node_new(ND_SWITCH, "");
+        node_add_child(node, parse_expr(TK_ASSIGN));
+        if (g_tok_code == ')')
+        lex_next();
         else
         {
-            printf("%d: 应为右圆括号 \n", 全_行号);
+            printf("%d: expected ')'\n", g_line);
             exit(-1);
         }
-        添加子节点(节点, 解析语句_树());
-        return 节点;
+        node_add_child(node, parse_stmt());
+        return node;
 
-        case 词元_case:
-        case 词元_分支:
+        case KW_CASE:
+        case KW_CASE_CN:
 
-        节点 = 创建语法树节点(节点_分支, "");
-        取下个单词();
-        添加子节点(节点, 解析表达式_树(标点_按位或));
-        if (全_词元编码 == ':')
-        取下个单词();
+        node = node_new(ND_CASE, "");
+        lex_next();
+        node_add_child(node, parse_expr(TK_PIPE));
+        if (g_tok_code == ':')
+        lex_next();
         else
         {
-            printf("%d: 应为冒号 \n", 全_行号);
+            printf("%d: expected ':'\n", g_line);
             exit(-1);
         }
-        添加子节点(节点, 解析语句_树());
-        return 节点;
+        node_add_child(node, parse_stmt());
+        return node;
 
-        case 词元_break:
-        case 词元_跳出:
+        case KW_BREAK:
+        case KW_BREAK_CN:
 
-        取下个单词();
-        if (全_词元编码 == ';')
-        取下个单词();
+        lex_next();
+        if (g_tok_code == ';')
+        lex_next();
         else
         {
-            printf("%d: 应为分号 \n", 全_行号);
+            printf("%d: expected semicolon\n", g_line);
             exit(-1);
         }
-        return 创建语法树节点(节点_跳出, "");
+        return node_new(ND_BREAK, "");
 
-        case 词元_default:
-        case 词元_默认:
+        case KW_DEFAULT:
+        case KW_DEFAULT_CN:
 
-        取下个单词();
-        if (全_词元编码 == ':')
-        取下个单词();
+        lex_next();
+        if (g_tok_code == ':')
+        lex_next();
         else
         {
-            printf("%d: 应为冒号 \n", 全_行号);
+            printf("%d: expected ':'\n", g_line);
             exit(-1);
         }
-        节点 = 创建语法树节点(节点_默认, "");
-        添加子节点(节点, 解析语句_树());
-        return 节点;
+        node = node_new(ND_DEFAULT, "");
+        node_add_child(node, parse_stmt());
+        return node;
 
-        case 词元_goto:
-        case 词元_跳转:
+        case KW_GOTO:
+        case KW_GOTO_CN:
 
-        取下个单词();
-        if (全_词元编码 != 标识类型_标识符)
+        lex_next();
+        if (g_tok_code != IDT_IDENT)
         {
-            printf("%d: 跳转 后应为标签名\n", 全_行号);
+            printf("%d: expected a label name after 'goto'\n", g_line);
             exit(-1);
         }
-        节点 = 创建语法树节点(节点_跳转, 全_词元表尾->字符串);
-        取下个单词();
-        if (全_词元编码 != ';')
+        node = node_new(ND_GOTO, g_sym_tail->str);
+        lex_next();
+        if (g_tok_code != ';')
         {
-            printf("%d: 跳转 语句后应为分号\n", 全_行号);
+            printf("%d: expected ';' after 'goto'\n", g_line);
             exit(-1);
         }
-        取下个单词();
-        return 节点;
+        lex_next();
+        return node;
 
-        case 词元_while:
-        case 词元_当:
+        case KW_WHILE:
+        case KW_WHILE_CN:
 
-        取下个单词();
-        if (全_词元编码 == '(')
-        取下个单词();
+        lex_next();
+        if (g_tok_code == '(')
+        lex_next();
         else
         {
-            printf("%d: 应为左圆括号 \n", 全_行号);
+            printf("%d: expected '('\n", g_line);
             exit(-1);
         }
-        节点 = 创建语法树节点(节点_循环, "");
-        添加子节点(节点, 解析表达式_树(标点_赋值号));
-        if (全_词元编码 == ')')
-        取下个单词();
+        node = node_new(ND_WHILE, "");
+        node_add_child(node, parse_expr(TK_ASSIGN));
+        if (g_tok_code == ')')
+        lex_next();
         else
         {
-            printf("%d: 应为右圆括号 \n", 全_行号);
+            printf("%d: expected ')'\n", g_line);
             exit(-1);
         }
-        添加子节点(节点, 解析语句_树());
-        return 节点;
+        node_add_child(node, parse_stmt());
+        return node;
 
-        case 词元_return:
-        case 词元_返回:
+        case KW_RETURN:
+        case KW_RETURN_CN:
 
-        取下个单词();
-        节点 = 创建语法树节点(节点_返回, "");
-        if (全_词元编码 != ';')
-        添加子节点(节点, 解析表达式_树(标点_赋值号));
-        if (全_词元编码 == ';')
-        取下个单词();
+        lex_next();
+        node = node_new(ND_RETURN, "");
+        if (g_tok_code != ';')
+        node_add_child(node, parse_expr(TK_ASSIGN));
+        if (g_tok_code == ';')
+        lex_next();
         else
         {
-            printf("%d: 应为分号 \n", 全_行号);
+            printf("%d: expected semicolon\n", g_line);
             exit(-1);
         }
-        return 节点;
+        return node;
 
         case '{':
 
-        取下个单词();
-        节点 = 创建语法树节点(节点_块, "");
-        while (全_词元编码 != '}')
+        lex_next();
+        node = node_new(ND_BLOCK, "");
+        while (g_tok_code != '}')
         {
-            if (!全_词元编码) { printf("%d: 块未闭合, 应为 '}'\n", 全_行号); exit(-1); }
-            添加子节点(节点, 解析语句_树());
+            if (!g_tok_code) { printf("%d: block not closed, expected '}'\n", g_line); exit(-1); }
+            node_add_child(node, parse_stmt());
         }
-        取下个单词();
-        return 节点;
+        lex_next();
+        return node;
 
         case ';':
 
-        取下个单词();
-        return 创建语法树节点(节点_空语句, "");
+        lex_next();
+        return node_new(ND_EMPTY, "");
 
         default:
-        节点 = 创建语法树节点(节点_表达式语句, "");
-        添加子节点(节点, 解析表达式_树(标点_赋值号));
-        if (全_词元编码 == ';')
-        取下个单词();
+        node = node_new(ND_EXPR_STMT, "");
+        node_add_child(node, parse_expr(TK_ASSIGN));
+        if (g_tok_code == ';')
+        lex_next();
         else
         {
-            printf("%d: 应为分号 \n", 全_行号);
+            printf("%d: expected semicolon\n", g_line);
             exit(-1);
         }
     }
-    return 节点;
+    return node;
 }
 
-/* ================= 独立语义分析 pass: 建符号表/类型检查/标注/数据布局 ================= */
-int 语义_基本类型(int 词元)
+int sem_base_type(int token)
 {
-    if (词元 == 词元_char || 词元 == 词元_字符) return 数据类型_CHAR;
-    if (词元 == 词元_uint8 || 词元 == 词元_无整8) return 数据类型_UINT8;
-    if (词元 == 词元_uint16 || 词元 == 词元_无整16) return 数据类型_UINT16;
-    if (词元 == 词元_uint32 || 词元 == 词元_无整32) return 数据类型_UINT32;
-    if (词元 == 词元_uint64 || 词元 == 词元_无整64) return 数据类型_UINT64;
-    return 数据类型_INT;
+    if (token == KW_CHAR || token == KW_CHAR_CN) return DT_CHAR;
+    if (token == KW_UINT8 || token == KW_UINT8_CN) return DT_UINT8;
+    if (token == KW_UINT16 || token == KW_UINT16_CN) return DT_UINT16;
+    if (token == KW_UINT32 || token == KW_UINT32_CN) return DT_UINT32;
+    if (token == KW_UINT64 || token == KW_UINT64_CN) return DT_UINT64;
+    return DT_INT;
 }
-/* 引用处只读结构体编号, 不分配(与旧版 解析类型名 一致) */
-/* 引用处只读结构体编号, 不分配(与旧版 解析类型名 一致) */
-int 语义_返回类型(struct 语法树节点结构 *节点)
+
+int sem_ret_type(struct node_t *node)
 {
-    int 类型;
-    类型 = 语义_基本类型(节点->语法类型);
-    if (节点->语法类型 == 词元_struct || 节点->语法类型 == 词元_结构 || 节点->语法类型 == 词元_类 || 节点->语法类型 == 词元_class)
+    int type;
+    type = sem_base_type(node->syn_type);
+    if (node->syn_type == KW_STRUCT || node->syn_type == KW_STRUCT_CN || node->syn_type == KW_CLASS_CN || node->syn_type == KW_CLASS)
     {
-        类型 = 0;
-        if (节点->类型单词) 类型 = 节点->类型单词->表示的结构体名称;
+        type = 0;
+        if (node->type_sym) type = node->type_sym->struct_name;
     }
-    return 类型 + 节点->指针层数 * 数据类型_PTR;
+    return type + node->ptr_depth * DT_PTR;
 }
-int 语义_类型(struct 语法树节点结构 *节点)
+int sem_type(struct node_t *node)
 {
-    if (节点->函数参数数量 != -1) return 数据类型_函数 + 数据类型_PTR;
-    return 语义_返回类型(节点);
+    if (node->fn_argc != -1) return DT_FUNC + DT_PTR;
+    return sem_ret_type(node);
 }
-/* 表达式标注: 返回表达式类型; 字符串在此按源码顺序写入数据段(保持旧版布局) */
-int 语义_表达式(struct 语法树节点结构 *节点)
+
+int sem_expr(struct node_t *node)
 {
     int t, u, k;
-    struct 语法树节点结构 *左;
-    struct 标识符结构 *符;
-    struct 结构体成员结构 *成员;
-    if (!节点) return 数据类型_INT;
-    switch (节点->类型)
+    struct node_t *left;
+    struct sym_t *ch;
+    struct member_t *member;
+    if (!node) return DT_INT;
+    switch (node->type)
     {
-        case 节点_整数字面量:
+        case ND_INT_LIT:
 
-            节点->数据类型 = 数据类型_INT;
-            return 数据类型_INT;
+            node->dtype = DT_INT;
+            return DT_INT;
 
-        case 节点_字符串字面量:
+        case ND_STR_LIT:
 
-            if ((int)全_数据段 + 节点->文本长度 + sizeof(int) > (int)起始_全_数据段 + 源码缓冲区大小)
-            { printf("%d: 数据段缓冲区不足\n", 节点->行号); exit(-1); }
-            节点->操作数 = (int)全_数据段;
+            if ((int)g_data + node->text_len + sizeof(int) > (int)g_data_base + src_buf_size)
+            { printf("%d: data section buffer overflow\n", node->line); exit(-1); }
+            node->operand = (int)g_data;
             k = 0;
-            while (k < 节点->文本长度) { *全_数据段++ = 节点->值[k]; ++k; }
-            全_数据段 = (char *)((int)全_数据段 + sizeof(int) & -sizeof(int));
-            节点->数据类型 = 数据类型_PTR;
-            return 数据类型_PTR;
+            while (k < node->text_len) { *g_data++ = node->val[k]; ++k; }
+            g_data = (char *)((int)g_data + sizeof(int) & -sizeof(int));
+            node->dtype = DT_PTR;
+            return DT_PTR;
 
-        case 节点_新建:
+        case ND_NEW:
 
-            if (!节点->类型单词 || !节点->类型单词->表示的结构体名称)
-            { printf("%d: 类 '%s' 未定义\n", 节点->行号, 节点->类型名 ? 节点->类型名 : "(匿名)"); exit(-1); }
-            t = 节点->类型单词->表示的结构体名称;
-            if (!全_类信息[t].构造单词)
-            { printf("%d: '%s' 不是类, 不能用 新 创建\n", 节点->行号, 节点->类型名); exit(-1); }
-            节点->数据类型 = t + 数据类型_PTR;
-            return t + 数据类型_PTR;
+            if (!node->type_sym || !node->type_sym->struct_name)
+            { printf("%d: class '%s' is not defined\n", node->line, node->type_name ? node->type_name : "(anonymous)"); exit(-1); }
+            t = node->type_sym->struct_name;
+            if (!g_classes[t].make_sym)
+            { printf("%d: '%s' is not a class, cannot use 'new'\n", node->line, node->type_name); exit(-1); }
+            node->dtype = t + DT_PTR;
+            return t + DT_PTR;
 
-        case 节点_标识符:
+        case ND_IDENT:
 
-            符 = 节点->单词;
-            if (符->标识类型 == 标识类型_数字)
+            ch = node->sym;
+            if (ch->id_kind == IDT_NUM)
             {
-                节点->类型 = 节点_整数字面量;
-                节点->操作数 = 符->地址;
-                节点->数据类型 = 数据类型_INT;
-                return 数据类型_INT;
+                node->type = ND_INT_LIT;
+                node->operand = ch->addr;
+                node->dtype = DT_INT;
+                return DT_INT;
             }
-            if (符->标识类型 == 标识类型_局部)
+            if (ch->id_kind == IDT_LOCAL)
             {
-                节点->标志 = 载局; 节点->操作数 = 全_局部变量偏移 - 符->地址;
-            }else if (符->标识类型 == 标识类型_全局)
+                node->flag = ld_local; node->operand = g_local_off - ch->addr;
+            }else if (ch->id_kind == IDT_GLOBAL)
             {
-                节点->标志 = 载全; 节点->操作数 = 符->地址;
-            }else if (符->标识类型 == 标识类型_函数)
+                node->flag = ld_all; node->operand = ch->addr;
+            }else if (ch->id_kind == IDT_FUNC)
             {
-                节点->标志 = 载函;
-                节点->操作数 = 0;
-                节点->数据类型 = 数据类型_函数;
-                return 数据类型_函数;
-            }else if (符->标识类型 == 标识类型_系统)
+                node->flag = ld_fn;
+                node->operand = 0;
+                node->dtype = DT_FUNC;
+                return DT_FUNC;
+            }else if (ch->id_kind == IDT_SYS)
             {
-                printf("%d: 函数名 '%s' 不能作为变量使用\n", 节点->行号, 符->字符串);
+                printf("%d: function name '%s' cannot be used as a variable\n", node->line, ch->str);
                 exit(-1);
             }else
             {
-                printf("%d: 未定义的变量 '%s'\n", 节点->行号, 符->字符串);
+                printf("%d: undefined variable '%s'\n", node->line, ch->str);
                 exit(-1);
             }
-            节点->数据类型 = 符->数据类型;
-            return 符->数据类型;
+            node->dtype = ch->dtype;
+            return ch->dtype;
 
-        case 节点_调用:
+        case ND_CALL:
 
-            符 = 节点->单词;
-            if ((符->标识类型 == 标识类型_局部 || 符->标识类型 == 标识类型_全局) && 符->数据类型 == 数据类型_函数 + 数据类型_PTR)
+            ch = node->sym;
+            if ((ch->id_kind == IDT_LOCAL || ch->id_kind == IDT_GLOBAL) && ch->dtype == DT_FUNC + DT_PTR)
             {
-            左 = 创建语法树节点(节点_标识符, 符->字符串);
-            左->单词 = 符;
-            添加子节点(节点, 左);
-            k = 节点->子节点数量 - 1;
-            while (k > 0) { 节点->子节点[k] = 节点->子节点[k - 1]; --k; }
-            节点->子节点[0] = 左;
-            节点->类型 = 节点_间接调用;
-            节点->操作数 = 节点->子节点数量 - 1;
-            return 语义_表达式(节点);
+            left = node_new(ND_IDENT, ch->str);
+            left->sym = ch;
+            node_add_child(node, left);
+            k = node->child_count - 1;
+            while (k > 0) { node->child[k] = node->child[k - 1]; --k; }
+            node->child[0] = left;
+            node->type = ND_INDIRECT_CALL;
+            node->operand = node->child_count - 1;
+            return sem_expr(node);
             }
             k = 0;
-            while (k < 节点->子节点数量) { 语义_表达式(节点->子节点[k]); ++k; }
-            符 = 节点->单词;
-            if (符->标识类型 == 标识类型_函数 && 符->是否已定义 && 节点->操作数 != 符->参数数量)
+            while (k < node->child_count) { sem_expr(node->child[k]); ++k; }
+            ch = node->sym;
+            if (ch->id_kind == IDT_FUNC && ch->is_defined && node->operand != ch->param_count)
             {
-                printf("%d: 函数 '%s' 需要 %d 个参数，实际 %d 个\n", 节点->行号, 符->字符串, 符->参数数量, 节点->操作数);
+                printf("%d: function '%s' expects %d arguments, got %d\n", node->line, ch->str, ch->param_count, node->operand);
                 exit(-1);
             }
-            if (符->标识类型 == 0 || 符->标识类型 == 标识类型_标识符)
+            if (ch->id_kind == 0 || ch->id_kind == IDT_IDENT)
             {
-                printf("%d: 警告: 函数 '%s' 未声明, 隐式声明为 整数 返回类型\n", 节点->行号, 符->字符串);
-                符->标识类型 = 标识类型_函数;
-            }else if (符->标识类型 != 标识类型_系统 && 符->标识类型 != 标识类型_函数)
+                printf("%d: warning: '%s' is not declared, assuming an int return type\n", node->line, ch->str);
+                ch->id_kind = IDT_FUNC;
+            }else if (ch->id_kind != IDT_SYS && ch->id_kind != IDT_FUNC)
             {
-                printf("%d: 错误的函数调用（函数未定义）\n", 节点->行号);
+                printf("%d: bad call, the function is not defined\n", node->line);
                 exit(-1);
             }
-            if (符->标识类型 == 标识类型_系统 && 全_系统参数数[符->地址] >= 0 && 节点->操作数 != 全_系统参数数[符->地址])
+            if (ch->id_kind == IDT_SYS && g_sys_argc[ch->addr] >= 0 && node->operand != g_sys_argc[ch->addr])
             {
-                printf("%d: 系统函数 '%s' 需要 %d 个参数，实际 %d 个\n", 节点->行号, 符->字符串, 全_系统参数数[符->地址], 节点->操作数);
+                printf("%d: system function '%s' expects %d arguments, got %d\n", node->line, ch->str, g_sys_argc[ch->addr], node->operand);
                 exit(-1);
             }
-            节点->数据类型 = 符->数据类型;
-            return 符->数据类型;
+            node->dtype = ch->dtype;
+            return ch->dtype;
 
-        case 节点_间接调用:
+        case ND_INDIRECT_CALL:
 
-            t = 语义_表达式(节点->子节点[0]);
-            if (t != 数据类型_函数 && t != 数据类型_函数 + 数据类型_PTR)
-            { printf("%d: 间接调用的目标不是函数指针\n", 节点->行号); exit(-1); }
+            t = sem_expr(node->child[0]);
+            if (t != DT_FUNC && t != DT_FUNC + DT_PTR)
+            { printf("%d: indirect call target is not a function pointer\n", node->line); exit(-1); }
             k = 1;
-            while (k < 节点->子节点数量) { 语义_表达式(节点->子节点[k]); ++k; }
-            if (节点->子节点数量 - 1 > 255)
-            { printf("%d: 间接调用参数个数超过255\n", 节点->行号); exit(-1); }
-            左 = 节点->子节点[0];
-            if (左->类型 == 节点_成员 && 左->标志)
+            while (k < node->child_count) { sem_expr(node->child[k]); ++k; }
+            if (node->child_count - 1 > 255)
+            { printf("%d: indirect call has more than 255 arguments\n", node->line); exit(-1); }
+            left = node->child[0];
+            if (left->type == ND_MEMBER && left->flag)
             {
-                if (节点->子节点数量 > 255)
-                { printf("%d: 方法参数个数超过255\n", 节点->行号); exit(-1); }
-                k = 左->子节点[0]->数据类型 - 数据类型_PTR;
-                u = 左->操作数 / sizeof(int);
-                if (节点->子节点数量 - 1 != 全_类信息[k].方法槽[u].参数数量)
-                { printf("%d: 方法 '%s' 需要 %d 个参数，实际 %d 个\n", 节点->行号, 左->值, 全_类信息[k].方法槽[u].参数数量, 节点->子节点数量 - 1); exit(-1); }
-                节点->数据类型 = 左->数据类型;
-                return 节点->数据类型;
+                if (node->child_count > 255)
+                { printf("%d: method has more than 255 parameters\n", node->line); exit(-1); }
+                k = left->child[0]->dtype - DT_PTR;
+                u = left->operand / sizeof(int);
+                if (node->child_count - 1 != g_classes[k].method_slot[u].param_count)
+                { printf("%d: method '%s' expects %d arguments, got %d\n", node->line, left->val, g_classes[k].method_slot[u].param_count, node->child_count - 1); exit(-1); }
+                node->dtype = left->dtype;
+                return node->dtype;
             }
-            符 = ((void *)0);
-            if (节点->子节点[0]->类型 == 节点_标识符 || 节点->子节点[0]->类型 == 节点_成员)
-            符 = 节点->子节点[0]->单词;
-            else if (节点->子节点[0]->类型 == 节点_一元表达式 && 节点->子节点[0]->操作数 == 标点_星号 && 节点->子节点[0]->子节点[0]->类型 == 节点_标识符)
-            符 = 节点->子节点[0]->子节点[0]->单词;
-            if (符 && 符->函数参数数量 >= 0 && 符->函数参数数量 != 节点->子节点数量 - 1)
-            { printf("%d: 函数指针 '%s' 需要 %d 个参数，实际 %d 个\n", 节点->行号, 符->字符串, 符->函数参数数量, 节点->子节点数量 - 1); exit(-1); }
-            节点->数据类型 = 符 ? 符->函数返回类型 : 数据类型_INT;
-            return 节点->数据类型;
+            ch = ((void *)0);
+            if (node->child[0]->type == ND_IDENT || node->child[0]->type == ND_MEMBER)
+            ch = node->child[0]->sym;
+            else if (node->child[0]->type == ND_UNARY && node->child[0]->operand == TK_STAR && node->child[0]->child[0]->type == ND_IDENT)
+            ch = node->child[0]->child[0]->sym;
+            if (ch && ch->fn_argc >= 0 && ch->fn_argc != node->child_count - 1)
+            { printf("%d: function pointer '%s' expects %d arguments, got %d\n", node->line, ch->str, ch->fn_argc, node->child_count - 1); exit(-1); }
+            node->dtype = ch ? ch->func_ret_type : DT_INT;
+            return node->dtype;
 
-        case 节点_强转:
+        case ND_CAST:
 
-            t = 语义_类型(节点);
-            语义_表达式(节点->子节点[0]);
-            节点->数据类型 = t;
+            t = sem_type(node);
+            sem_expr(node->child[0]);
+            node->dtype = t;
             return t;
 
-        case 节点_取大小:
+        case ND_SIZEOF:
 
-            t = 语义_类型(节点);
-            if (t < 数据类型_PTR && (节点->语法类型 == 词元_struct || 节点->语法类型 == 词元_结构 || 节点->语法类型 == 词元_类 || 节点->语法类型 == 词元_class) && !全_结构体成员列表[t])
-            { printf("%d: 结构体 '%s' 未定义, 无法取大小\n", 节点->行号, 节点->类型名 ? 节点->类型名 : "(匿名)"); exit(-1); }
-            节点->类型 = 节点_整数字面量;
-            节点->操作数 = t >= 数据类型_PTR ? sizeof(int) : 全_数据类型大小[t];
-            节点->数据类型 = 数据类型_INT;
-            return 数据类型_INT;
+            t = sem_type(node);
+            if (t < DT_PTR && (node->syn_type == KW_STRUCT || node->syn_type == KW_STRUCT_CN || node->syn_type == KW_CLASS_CN || node->syn_type == KW_CLASS) && !g_member_list[t])
+            { printf("%d: struct '%s' is not defined, cannot take its size\n", node->line, node->type_name ? node->type_name : "(anonymous)"); exit(-1); }
+            node->type = ND_INT_LIT;
+            node->operand = t >= DT_PTR ? sizeof(int) : g_dt_size[t];
+            node->dtype = DT_INT;
+            return DT_INT;
 
-        case 节点_一元表达式:
+        case ND_UNARY:
 
-            t = 语义_表达式(节点->子节点[0]);
-            if (节点->操作数 == 标点_星号)
+            t = sem_expr(node->child[0]);
+            if (node->operand == TK_STAR)
             {
-                if (t > 数据类型_INT) { t = t - 数据类型_PTR; }
-                else { printf("%d: 无效解引用 \n", 节点->行号); exit(-1); }
+                if (t > DT_INT) { t = t - DT_PTR; }
+                else { printf("%d: invalid dereference\n", node->line); exit(-1); }
             }
-            else if (节点->操作数 == 标点_按位与)
+            else if (node->operand == TK_AMP)
             {
-                t = t + 数据类型_PTR;
+                t = t + DT_PTR;
             }
-            else if (节点->操作数 == 标点_自增号 || 节点->操作数 == 标点_自减号)
+            else if (node->operand == TK_INC || node->operand == TK_DEC)
             {
-                节点->数据类型 = t;
+                node->dtype = t;
                 return t;
             }
             else
             {
-                t = 数据类型_INT;
-                if (节点->操作数 == 标点_加号) 节点->子节点[0]->数据类型 = 数据类型_INT;
+                t = DT_INT;
+                if (node->operand == TK_PLUS) node->child[0]->dtype = DT_INT;
             }
-            节点->数据类型 = t;
+            node->dtype = t;
             return t;
 
-        case 节点_二元表达式:
+        case ND_BINARY:
 
-            左 = 节点->子节点[0];
-            t = 语义_表达式(左);
-            语义_表达式(节点->子节点[1]);
-            if ((节点->操作数 == 标点_除号 || 节点->操作数 == 标点_百分号) && 节点->子节点[1]->类型 == 节点_整数字面量 && !节点->子节点[1]->操作数)
-            { printf("%d: 除数为零\n", 节点->行号); exit(-1); }
-            if (节点->操作数 == 标点_赋值号 || 节点->操作数 == 标点_加号 || 节点->操作数 == 标点_减号)
+            left = node->child[0];
+            t = sem_expr(left);
+            sem_expr(node->child[1]);
+            if ((node->operand == TK_SLASH || node->operand == TK_PCT) && node->child[1]->type == ND_INT_LIT && !node->child[1]->operand)
+            { printf("%d: division by zero\n", node->line); exit(-1); }
+            if (node->operand == TK_ASSIGN || node->operand == TK_PLUS || node->operand == TK_MINUS)
             {
-                节点->数据类型 = t;
+                node->dtype = t;
                 return t;
             }
-            节点->数据类型 = 数据类型_INT;
-            return 数据类型_INT;
+            node->dtype = DT_INT;
+            return DT_INT;
 
-        case 节点_条件:
+        case ND_COND:
 
-            语义_表达式(节点->子节点[0]);
-            语义_表达式(节点->子节点[1]);
-            u = 语义_表达式(节点->子节点[2]);
-            节点->数据类型 = u; // 保持旧版行为: 取 else 分支类型
+            sem_expr(node->child[0]);
+            sem_expr(node->child[1]);
+            u = sem_expr(node->child[2]);
+            node->dtype = u;
             return u;
 
-        case 节点_成员:
+        case ND_MEMBER:
 
-            t = 语义_表达式(节点->子节点[0]);
-            if (节点->操作数 == 标点_圆点) t = t + 数据类型_PTR;
-            if (t <= 数据类型_PTR + 数据类型_INT || t >= 数据类型_PTR2)
+            t = sem_expr(node->child[0]);
+            if (node->operand == TK_DOT) t = t + DT_PTR;
+            if (t <= DT_PTR + DT_INT || t >= DT_PTR2)
             {
-                printf("%d: '%s' 的成员访问要求结构体类型\n", 节点->行号, 节点->值);
+                printf("%d: member access on '%s' requires a struct type\n", node->line, node->val);
                 exit(-1);
             }
-            成员 = 全_结构体成员列表[t - 数据类型_PTR];
-            while (成员 && 成员->成员单词 != 节点->单词)
+            member = g_member_list[t - DT_PTR];
+            while (member && member->member_sym != node->sym)
             {
-                成员 = 成员->关联的结构体;
+                member = member->linked_struct;
             }
-            if (!成员)
+            if (!member)
             {
-                k = t - 数据类型_PTR;
-                if (全_类信息[k].方法数)
+                k = t - DT_PTR;
+                if (g_classes[k].method_count)
                 {
                     u = 0;
-                    while (u < 全_类信息[k].方法数)
+                    while (u < g_classes[k].method_count)
                     {
-                        if (全_类信息[k].方法槽[u].名称单词 == 节点->单词)
+                        if (g_classes[k].method_slot[u].name_sym == node->sym)
                         {
-                            节点->标志 = u + 1;
-                            节点->操作数 = u * sizeof(int);
-                            节点->数据类型 = 全_类信息[k].方法槽[u].返回类型;
-                            return 数据类型_函数;
+                            node->flag = u + 1;
+                            node->operand = u * sizeof(int);
+                            node->dtype = g_classes[k].method_slot[u].ret_type;
+                            return DT_FUNC;
                         }
                         ++u;
                     }
                 }
-                printf("%d: 结构体没有成员 '%s'\n", 节点->行号, 节点->值);
+                printf("%d: struct has no member '%s'\n", node->line, node->val);
                 exit(-1);
             }
-            节点->操作数 = 成员->偏移量;
-            节点->数据类型 = 成员->数据类型;
-            return 成员->数据类型;
+            node->operand = member->offset_val;
+            node->dtype = member->dtype;
+            return member->dtype;
 
-        case 节点_下标:
+        case ND_INDEX:
 
-            t = 语义_表达式(节点->子节点[0]);
-            语义_表达式(节点->子节点[1]);
-            if (t < 数据类型_PTR)
+            t = sem_expr(node->child[0]);
+            sem_expr(node->child[1]);
+            if (t < DT_PTR)
             {
-                printf("%d: 应为指针的类型 \n", 节点->行号);
+                printf("%d: expected a pointer type\n", node->line);
                 exit(-1);
             }
-            节点->数据类型 = t - 数据类型_PTR;
-            return t - 数据类型_PTR;
+            node->dtype = t - DT_PTR;
+            return t - DT_PTR;
         default : break;
     }
-    printf("%d: 未知的表达式节点 %d\n", 节点->行号, 节点->类型);
+    printf("%d: unknown expression node %d\n", node->line, node->type);
     exit(-1);
     return 0;
 }
-void 语义_语句(struct 语法树节点结构 *节点)
+void sem_stmt(struct node_t *node)
 {
     int k;
-    if (!节点) return;
-    switch (节点->类型)
+    if (!node) return;
+    switch (node->type)
     {
-        case 节点_块:
+        case ND_BLOCK:
 
             k = 0;
-            while (k < 节点->子节点数量) { 语义_语句(节点->子节点[k]); ++k; }
+            while (k < node->child_count) { sem_stmt(node->child[k]); ++k; }
             break;
 
-        case 节点_表达式语句:
+        case ND_EXPR_STMT:
 
-            语义_表达式(节点->子节点[0]);
+            sem_expr(node->child[0]);
             break;
 
-        case 节点_返回:
+        case ND_RETURN:
 
-            if (节点->子节点数量)
+            if (node->child_count)
             {
-            语义_表达式(节点->子节点[0]);
-            if (全_当前函数返回类型 == 数据类型_CHAR)
-            { printf("%d: 警告: 无 函数不应返回值\n", 节点->行号); }
+            sem_expr(node->child[0]);
+            if (g_cur_ret_type == DT_CHAR)
+            { printf("%d: warning: a void function should not return a value\n", node->line); }
             }
-            else if (全_当前函数返回类型 != 数据类型_CHAR)
-            { printf("%d: 警告: 非 无 函数的 返回 缺少表达式\n", 节点->行号); }
+            else if (g_cur_ret_type != DT_CHAR)
+            { printf("%d: warning: a non-void function returns without a value\n", node->line); }
             break;
 
-        case 节点_如果:
+        case ND_IF:
 
-            语义_表达式(节点->子节点[0]);
-            语义_语句(节点->子节点[1]);
-            if (节点->子节点数量 > 2) 语义_语句(节点->子节点[2]);
+            sem_expr(node->child[0]);
+            sem_stmt(node->child[1]);
+            if (node->child_count > 2) sem_stmt(node->child[2]);
             break;
 
-        case 节点_循环:
+        case ND_WHILE:
 
-            语义_表达式(节点->子节点[0]);
-            语义_语句(节点->子节点[1]);
+            sem_expr(node->child[0]);
+            sem_stmt(node->child[1]);
             break;
 
-        case 节点_选择:
+        case ND_SWITCH:
 
-            语义_表达式(节点->子节点[0]);
-            语义_语句(节点->子节点[1]);
+            sem_expr(node->child[0]);
+            sem_stmt(node->child[1]);
             break;
 
-        case 节点_分支:
+        case ND_CASE:
 
-            语义_表达式(节点->子节点[0]);
-            语义_语句(节点->子节点[1]);
+            sem_expr(node->child[0]);
+            sem_stmt(node->child[1]);
             break;
 
-        case 节点_默认:
+        case ND_DEFAULT:
 
-            语义_语句(节点->子节点[0]);
+            sem_stmt(node->child[0]);
             break;
 
-        case 节点_标签:
+        case ND_LABEL:
 
-            语义_语句(节点->子节点[0]);
+            sem_stmt(node->child[0]);
             break;
 
-        case 节点_空语句:
-        case 节点_跳出:
-        case 节点_跳转:
+        case ND_EMPTY:
+        case ND_BREAK:
+        case ND_GOTO:
 
             break;
 
         default:
-            printf("%d: 未知的语句节点 %d\n", 节点->行号, 节点->类型);
+            printf("%d: unknown statement node %d\n", node->line, node->type);
             exit(-1);
     }
 }
-void 语义_结构定义(struct 语法树节点结构 *定义)
+void sem_struct_def(struct node_t *def)
 {
-    int 编号, 偏移, k, 成员类型;
-    struct 结构体成员结构 *成员;
-    struct 语法树节点结构 *声明;
-    if (定义->类型单词)
+    int idx, offset, k, member_type;
+    struct member_t *member;
+    struct node_t *decl;
+    if (def->type_sym)
     {
-        if (!定义->类型单词->表示的结构体名称) 定义->类型单词->表示的结构体名称 = 全_下个可用类型++;
-        编号 = 定义->类型单词->表示的结构体名称;
+        if (!def->type_sym->struct_name) def->type_sym->struct_name = g_next_dt++;
+        idx = def->type_sym->struct_name;
     }else
     {
-        编号 = 全_下个可用类型++;
+        idx = g_next_dt++;
     }
-    if (编号 >= 数据类型_PTR)
-    { printf("%d: 结构体数量超过上限 %d\n", 定义->行号, 数据类型_PTR); exit(-1); }
-    定义->操作数 = 编号;
-    if (全_结构体成员列表[编号])
+    if (idx >= DT_PTR)
+    { printf("%d: too many structs (limit %d)\n", def->line, DT_PTR); exit(-1); }
+    def->operand = idx;
+    if (g_member_list[idx])
     {
-        printf("%d: 重复的结构体定义\n", 定义->行号);
+        printf("%d: duplicate struct definition\n", def->line);
         exit(-1);
     }
-    偏移 = 0;
+    offset = 0;
     k = 0;
-    while (k < 定义->子节点数量)
+    while (k < def->child_count)
     {
-        声明 = 定义->子节点[k];
-        成员类型 = 语义_类型(声明);
-        if (成员类型 < 数据类型_PTR && (声明->语法类型 == 词元_struct || 声明->语法类型 == 词元_结构 || 声明->语法类型 == 词元_类 || 声明->语法类型 == 词元_class) && !全_结构体成员列表[成员类型])
-        { printf("%d: 结构体成员 '%s' 的类型未定义\n", 声明->行号, 声明->值); exit(-1); }
-        成员 = malloc(sizeof(struct 结构体成员结构));
-        if (!成员) { printf("内存不足: 结构体成员 '%s'\n", 声明->值); exit(-1); }
-        成员->成员单词 = 声明->单词;
-        成员->偏移量 = 偏移;
-        成员->数据类型 = 成员类型;
-        声明->单词->函数参数数量 = 声明->函数参数数量;
-        声明->单词->函数返回类型 = 语义_返回类型(声明);
-        成员->关联的结构体 = 全_结构体成员列表[编号];
-        全_结构体成员列表[编号] = 成员;
-        偏移 = 偏移 + (成员类型 >= 数据类型_PTR ? sizeof(int) : 全_数据类型大小[成员类型]);
-        偏移 = (偏移 + 3) & -4;
+        decl = def->child[k];
+        member_type = sem_type(decl);
+        if (member_type < DT_PTR && (decl->syn_type == KW_STRUCT || decl->syn_type == KW_STRUCT_CN || decl->syn_type == KW_CLASS_CN || decl->syn_type == KW_CLASS) && !g_member_list[member_type])
+        { printf("%d: member '%s' has an undefined type\n", decl->line, decl->val); exit(-1); }
+        member = malloc(sizeof(struct member_t));
+        if (!member) { printf("out of memory: struct member '%s'\n", decl->val); exit(-1); }
+        member->member_sym = decl->sym;
+        member->offset_val = offset;
+        member->dtype = member_type;
+        decl->sym->fn_argc = decl->fn_argc;
+        decl->sym->func_ret_type = sem_ret_type(decl);
+        member->linked_struct = g_member_list[idx];
+        g_member_list[idx] = member;
+        offset = offset + (member_type >= DT_PTR ? sizeof(int) : g_dt_size[member_type]);
+        offset = (offset + 3) & -4;
         ++k;
     }
-    全_数据类型大小[编号] = 偏移;
+    g_dt_size[idx] = offset;
 }
 
-/* 类语义: 布局=[虚表指针][父类字段][本类字段]; 方法表=父类槽+新增槽, 重写覆盖同槽;
-   字段先登记, 方法体最后分析(可引用字段与同类其他方法); 构造器符号在此登记, 代码生成尾部发射 */
-void 语义_类定义(struct 语法树节点结构 *定义)
+void sem_class_def(struct node_t *def)
 {
-    int 编号, 父编号, 偏移, k, i, 成员类型, 方法数, 槽位, 返回类型, 临时编码;
-    struct 结构体成员结构 *成员, *尾成员;
-    struct 语法树节点结构 *声明, *方法, *本声明;
-    struct 标识符结构 *符, *临时尾;
-    char *名称;
+    int idx, parent_id, offset, k, i, member_type, method_count, slot, ret_type, tmp_code;
+    struct member_t *member, *tail_member;
+    struct node_t *decl, *method, *self_decl;
+    struct sym_t *ch, *tmp_tail;
+    char *name;
 
-    if (!定义->类型单词) { printf("%d: 类定义需要名称\n", 定义->行号); exit(-1); }
-    if (!定义->类型单词->表示的结构体名称) 定义->类型单词->表示的结构体名称 = 全_下个可用类型++;
-    编号 = 定义->类型单词->表示的结构体名称;
-    if (编号 >= 数据类型_PTR)
-    { printf("%d: 结构体数量超过上限 %d\n", 定义->行号, 数据类型_PTR); exit(-1); }
-    定义->操作数 = 编号;
-    if (全_类信息[编号].构造单词)
-    { printf("%d: 重复的类定义\n", 定义->行号); exit(-1); }
-    父编号 = -1;
-    if (定义->父类单词)
+    if (!def->type_sym) { printf("%d: class definition needs a name\n", def->line); exit(-1); }
+    if (!def->type_sym->struct_name) def->type_sym->struct_name = g_next_dt++;
+    idx = def->type_sym->struct_name;
+    if (idx >= DT_PTR)
+    { printf("%d: too many structs (limit %d)\n", def->line, DT_PTR); exit(-1); }
+    def->operand = idx;
+    if (g_classes[idx].make_sym)
+    { printf("%d: duplicate class definition\n", def->line); exit(-1); }
+    parent_id = -1;
+    if (def->parent_sym)
     {
-    父编号 = 定义->父类单词->表示的结构体名称;
-    if (!父编号 || !全_类信息[父编号].构造单词)
-    { printf("%d: 父类 '%s' 未定义\n", 定义->行号, 定义->父类单词->字符串); exit(-1); }
+    parent_id = def->parent_sym->struct_name;
+    if (!parent_id || !g_classes[parent_id].make_sym)
+    { printf("%d: parent class '%s' is not defined\n", def->line, def->parent_sym->str); exit(-1); }
     }
-    偏移 = 父编号 >= 0 ? 全_数据类型大小[父编号] : sizeof(int);
+    offset = parent_id >= 0 ? g_dt_size[parent_id] : sizeof(int);
     k = 0;
-    尾成员 = ((void *)0);
-    while (k < 定义->子节点数量)
+    tail_member = ((void *)0);
+    while (k < def->child_count)
     {
-        声明 = 定义->子节点[k];
-        if (声明->类型 == 节点_变量声明)
+        decl = def->child[k];
+        if (decl->type == ND_VAR_DECL)
         {
-            成员类型 = 语义_类型(声明);
-            if (成员类型 < 数据类型_PTR && (声明->语法类型 == 词元_struct || 声明->语法类型 == 词元_结构 || 声明->语法类型 == 词元_类 || 声明->语法类型 == 词元_class) && !全_结构体成员列表[成员类型])
-            { printf("%d: 类字段 '%s' 的类型未定义\n", 声明->行号, 声明->值); exit(-1); }
-            成员 = malloc(sizeof(struct 结构体成员结构));
-            if (!成员) { printf("内存不足: 类字段 '%s'\n", 声明->值); exit(-1); }
-            成员->成员单词 = 声明->单词;
-            成员->偏移量 = 偏移;
-            成员->数据类型 = 成员类型;
-            声明->单词->函数参数数量 = 声明->函数参数数量;
-            声明->单词->函数返回类型 = 语义_返回类型(声明);
-            成员->关联的结构体 = 全_结构体成员列表[编号];
-            全_结构体成员列表[编号] = 成员;
-            if (!尾成员) 尾成员 = 成员;
-            偏移 = 偏移 + (成员类型 >= 数据类型_PTR ? sizeof(int) : 全_数据类型大小[成员类型]);
-            偏移 = (偏移 + 3) & -4;
+            member_type = sem_type(decl);
+            if (member_type < DT_PTR && (decl->syn_type == KW_STRUCT || decl->syn_type == KW_STRUCT_CN || decl->syn_type == KW_CLASS_CN || decl->syn_type == KW_CLASS) && !g_member_list[member_type])
+            { printf("%d: field '%s' has an undefined type\n", decl->line, decl->val); exit(-1); }
+            member = malloc(sizeof(struct member_t));
+            if (!member) { printf("out of memory: class field '%s'\n", decl->val); exit(-1); }
+            member->member_sym = decl->sym;
+            member->offset_val = offset;
+            member->dtype = member_type;
+            decl->sym->fn_argc = decl->fn_argc;
+            decl->sym->func_ret_type = sem_ret_type(decl);
+            member->linked_struct = g_member_list[idx];
+            g_member_list[idx] = member;
+            if (!tail_member) tail_member = member;
+            offset = offset + (member_type >= DT_PTR ? sizeof(int) : g_dt_size[member_type]);
+            offset = (offset + 3) & -4;
         }
         ++k;
     }
-    if (尾成员) 尾成员->关联的结构体 = 父编号 >= 0 ? 全_结构体成员列表[父编号] : ((void *)0);
-    else if (父编号 >= 0) 全_结构体成员列表[编号] = 全_结构体成员列表[父编号];
-    全_数据类型大小[编号] = 偏移;
+    if (tail_member) tail_member->linked_struct = parent_id >= 0 ? g_member_list[parent_id] : ((void *)0);
+    else if (parent_id >= 0) g_member_list[idx] = g_member_list[parent_id];
+    g_dt_size[idx] = offset;
 
-    方法数 = 父编号 >= 0 ? 全_类信息[父编号].方法数 : 0;
+    method_count = parent_id >= 0 ? g_classes[parent_id].method_count : 0;
     k = 0;
-    while (k < 定义->子节点数量)
+    while (k < def->child_count)
     {
-        if (定义->子节点[k]->类型 == 节点_函数定义) ++方法数;
+        if (def->child[k]->type == ND_FUNC_DEF) ++method_count;
         ++k;
     }
-    if (方法数)
+    if (method_count)
     {
-        全_类信息[编号].方法槽 = malloc(方法数 * sizeof(struct 类方法结构));
-        if (!全_类信息[编号].方法槽) { printf("内存不足: 类方法表\n"); exit(-1); }
+        g_classes[idx].method_slot = malloc(method_count * sizeof(struct method_t));
+        if (!g_classes[idx].method_slot) { printf("out of memory: class method table\n"); exit(-1); }
     }
     i = 0;
-    while (父编号 >= 0 && i < 全_类信息[父编号].方法数)
+    while (parent_id >= 0 && i < g_classes[parent_id].method_count)
     {
-        全_类信息[编号].方法槽[i].名称单词 = 全_类信息[父编号].方法槽[i].名称单词;
-        全_类信息[编号].方法槽[i].函数单词 = 全_类信息[父编号].方法槽[i].函数单词;
-        全_类信息[编号].方法槽[i].参数数量 = 全_类信息[父编号].方法槽[i].参数数量;
-        全_类信息[编号].方法槽[i].返回类型 = 全_类信息[父编号].方法槽[i].返回类型;
+        g_classes[idx].method_slot[i].name_sym = g_classes[parent_id].method_slot[i].name_sym;
+        g_classes[idx].method_slot[i].func_sym = g_classes[parent_id].method_slot[i].func_sym;
+        g_classes[idx].method_slot[i].param_count = g_classes[parent_id].method_slot[i].param_count;
+        g_classes[idx].method_slot[i].ret_type = g_classes[parent_id].method_slot[i].ret_type;
         ++i;
     }
-    方法数 = i;
+    method_count = i;
     k = 0;
-    while (k < 定义->子节点数量)
+    while (k < def->child_count)
     {
-        方法 = 定义->子节点[k];
-        if (方法->类型 == 节点_函数定义)
+        method = def->child[k];
+        if (method->type == ND_FUNC_DEF)
         {
-            返回类型 = 语义_返回类型(方法) + 方法->指针层数 * 数据类型_PTR;
+            ret_type = sem_ret_type(method) + method->ptr_depth * DT_PTR;
             i = 0;
             while (i < k)
             {
-                if (定义->子节点[i]->类型 == 节点_函数定义 && !strcmp(定义->子节点[i]->值, 方法->值))
-                { printf("%d: 方法 '%s' 重复定义 (禁止重载)\n", 方法->行号, 方法->值); exit(-1); }
+                if (def->child[i]->type == ND_FUNC_DEF && !strcmp(def->child[i]->val, method->val))
+                { printf("%d: method '%s' is redefined (overloading is not supported)\n", method->line, method->val); exit(-1); }
                 ++i;
             }
-            成员 = 全_结构体成员列表[编号];
-            while (成员)
+            member = g_member_list[idx];
+            while (member)
             {
-                if (!strcmp(成员->成员单词->字符串, 方法->值))
-                { printf("%d: 方法 '%s' 与字段同名\n", 方法->行号, 方法->值); exit(-1); }
-                成员 = 成员->关联的结构体;
+                if (!strcmp(member->member_sym->str, method->val))
+                { printf("%d: method '%s' has the same name as a field\n", method->line, method->val); exit(-1); }
+                member = member->linked_struct;
             }
-            槽位 = -1;
+            slot = -1;
             i = 0;
-            while (i < 方法数)
+            while (i < method_count)
             {
-                    if (!strcmp(全_类信息[编号].方法槽[i].名称单词->字符串, 方法->值)) 槽位 = i;
+                    if (!strcmp(g_classes[idx].method_slot[i].name_sym->str, method->val)) slot = i;
                 ++i;
             }
-            if (槽位 >= 0)
+            if (slot >= 0)
             {
-            if (全_类信息[编号].方法槽[槽位].参数数量 != 方法->标志 || 全_类信息[编号].方法槽[槽位].返回类型 != 返回类型)
-            { printf("%d: 重写方法 '%s' 的签名与父类不一致\n", 方法->行号, 方法->值); exit(-1); }
+            if (g_classes[idx].method_slot[slot].param_count != method->flag || g_classes[idx].method_slot[slot].ret_type != ret_type)
+            { printf("%d: overriding method '%s' does not match the parent signature\n", method->line, method->val); exit(-1); }
             }
             else
             {
-                槽位 = 方法数;
-                ++方法数;
-                临时编码 = 全_词元编码;
-                临时尾 = 全_词元表尾;
-                词元表插入词元(方法->值);
-                全_类信息[编号].方法槽[槽位].名称单词 = 全_词元表尾;
-                全_词元编码 = 临时编码;
-                全_词元表尾 = 临时尾;
+                slot = method_count;
+                ++method_count;
+                tmp_code = g_tok_code;
+                tmp_tail = g_sym_tail;
+                sym_add_token(method->val);
+                g_classes[idx].method_slot[slot].name_sym = g_sym_tail;
+                g_tok_code = tmp_code;
+                g_sym_tail = tmp_tail;
             }
-            全_类信息[编号].方法槽[槽位].函数单词 = 方法->单词;
-            全_类信息[编号].方法槽[槽位].参数数量 = 方法->标志;
-            全_类信息[编号].方法槽[槽位].返回类型 = 返回类型;
+            g_classes[idx].method_slot[slot].func_sym = method->sym;
+            g_classes[idx].method_slot[slot].param_count = method->flag;
+            g_classes[idx].method_slot[slot].ret_type = ret_type;
         }
         ++k;
     }
-    全_类信息[编号].方法数 = 方法数;
-    全_类信息[编号].父编号 = 父编号;
-    全_类信息[编号].虚表地址 = (int)全_数据段;
-    全_数据段 = 全_数据段 + 方法数 * sizeof(int);
+    g_classes[idx].method_count = method_count;
+    g_classes[idx].parent_id = parent_id;
+    g_classes[idx].vtable_addr = (int)g_data;
+    g_data = g_data + method_count * sizeof(int);
 
-    名称 = malloc(strlen(定义->类型名) + strlen(".构造") + 1);
-    if (!名称) { printf("内存不足: 构造器名\n"); exit(-1); }
-    strcpy(名称, 定义->类型名);
-    strcat(名称, ".构造");
-    临时编码 = 全_词元编码;
-    临时尾 = 全_词元表尾;
-    词元表插入词元(名称);
-    符 = 全_词元表尾;
-    全_词元编码 = 临时编码;
-    全_词元表尾 = 临时尾;
-    free(名称);
-    符->标识类型 = 标识类型_函数;
-    符->是否已定义 = 1;
-    符->参数数量 = 0;
-    符->数据类型 = 编号 + 数据类型_PTR;
-    全_类信息[编号].构造单词 = 符;
+    name = malloc(strlen(def->type_name) + strlen(".ctor") + 1);
+    if (!name) { printf("out of memory: constructor name\n"); exit(-1); }
+    strcpy(name, def->type_name);
+    strcat(name, ".ctor");
+    tmp_code = g_tok_code;
+    tmp_tail = g_sym_tail;
+    sym_add_token(name);
+    ch = g_sym_tail;
+    g_tok_code = tmp_code;
+    g_sym_tail = tmp_tail;
+    free(name);
+    ch->id_kind = IDT_FUNC;
+    ch->is_defined = 1;
+    ch->param_count = 0;
+    ch->dtype = idx + DT_PTR;
+    g_classes[idx].make_sym = ch;
 
     k = 0;
-    while (k < 定义->子节点数量)
+    while (k < def->child_count)
     {
-        方法 = 定义->子节点[k];
-        if (方法->类型 == 节点_函数定义)
+        method = def->child[k];
+        if (method->type == ND_FUNC_DEF)
         {
-            本声明 = 创建语法树节点(节点_变量声明, "本");
-            本声明->单词 = 单词本;
-            本声明->语法类型 = 词元_类;
-            本声明->类型单词 = 定义->类型单词;
-            本声明->指针层数 = 1;
-            添加子节点(方法->子节点[0], 本声明);
-            方法->标志 = 方法->标志 + 1;
-            语义_函数定义(方法, 语义_返回类型(方法) + 方法->指针层数 * 数据类型_PTR);
+            self_decl = node_new(ND_VAR_DECL, "self");
+            self_decl->sym = sym_self;
+            self_decl->syn_type = KW_CLASS_CN;
+            self_decl->type_sym = def->type_sym;
+            self_decl->ptr_depth = 1;
+            node_add_child(method->child[0], self_decl);
+            method->flag = method->flag + 1;
+            sem_func_def(method, sem_ret_type(method) + method->ptr_depth * DT_PTR);
         }
         ++k;
     }
 }
 
-void 语义_枚举定义(struct 语法树节点结构 *定义)
+void sem_enum_def(struct node_t *def)
 {
-    int k, 值;
-    struct 语法树节点结构 *成员;
-    值 = 0;
+    int k, val;
+    struct node_t *member;
+    val = 0;
     k = 0;
-    while (k < 定义->子节点数量)
+    while (k < def->child_count)
     {
-        成员 = 定义->子节点[k];
-        if (成员->单词->标识类型 != 0 && 成员->单词->标识类型 != 标识类型_标识符)
-        { printf("%d: 枚举成员 '%s' 重复定义\n", 成员->行号, 成员->单词->字符串); exit(-1); }
-        if (成员->标志) 值 = 成员->操作数;
-        成员->单词->标识类型 = 标识类型_数字;
-        成员->单词->数据类型 = 数据类型_INT;
-        成员->单词->地址 = 值++;
+        member = def->child[k];
+        if (member->sym->id_kind != 0 && member->sym->id_kind != IDT_IDENT)
+        { printf("%d: enum member '%s' is redefined\n", member->line, member->sym->str); exit(-1); }
+        if (member->flag) val = member->operand;
+        member->sym->id_kind = IDT_NUM;
+        member->sym->dtype = DT_INT;
+        member->sym->addr = val++;
         ++k;
     }
 }
-void 语义_函数定义(struct 语法树节点结构 *节点, int 返回类型)
+void sem_func_def(struct node_t *node, int ret_type)
 {
-    int 参数偏移, k, 类型;
-    struct 语法树节点结构 *声明块, *声明;
-    struct 标识符结构 *符;
-    符 = 节点->单词;
-    if (符->标识类型 == 标识类型_全局 || 符->标识类型 == 标识类型_数字 || 符->标识类型 == 标识类型_系统)
-    { printf("%d: 函数 '%s' 与已有变量/常量重名\n", 节点->行号, 符->字符串); exit(-1); }
-    if (符->是否已定义)
+    int param_off, k, type;
+    struct node_t *decl_blk, *decl;
+    struct sym_t *ch;
+    ch = node->sym;
+    if (ch->id_kind == IDT_GLOBAL || ch->id_kind == IDT_NUM || ch->id_kind == IDT_SYS)
+    { printf("%d: function '%s' clashes with an existing variable/constant\n", node->line, ch->str); exit(-1); }
+    if (ch->is_defined)
     {
-        printf("%d: 函数 '%s' 重复定义\n", 节点->行号, 符->字符串);
+        printf("%d: function '%s' is redefined\n", node->line, ch->str);
         exit(-1);
     }
-    符->标识类型 = 标识类型_函数;
-    符->数据类型 = 返回类型;
-    符->参数数量 = 节点->标志;
-    符->是否已定义 = 1;
-    全_当前函数返回类型 = 返回类型;
-    声明块 = 节点->子节点[0];
-    参数偏移 = 0;
+    ch->id_kind = IDT_FUNC;
+    ch->dtype = ret_type;
+    ch->param_count = node->flag;
+    ch->is_defined = 1;
+    g_cur_ret_type = ret_type;
+    decl_blk = node->child[0];
+    param_off = 0;
     k = 0;
-    while (k < 节点->标志)
+    while (k < node->flag)
     {
-        声明 = 声明块->子节点[k];
-        类型 = 语义_类型(声明);
-        符 = 声明->单词;
-        if (符->标识类型 == 标识类型_局部)
+        decl = decl_blk->child[k];
+        type = sem_type(decl);
+        ch = decl->sym;
+        if (ch->id_kind == IDT_LOCAL)
         {
-            printf("%d: 重复的参数定义 \n", 声明->行号);
+            printf("%d: duplicate parameter definition\n", decl->line);
             exit(-1);
         }
-        符->标识符类型备份 = 符->标识类型;
-        符->标识类型 = 标识类型_局部;
-        符->数据类型备份 = 符->数据类型;
-        符->数据类型 = 类型;
-        符->函数参数数量 = 声明->函数参数数量;
-        符->函数返回类型 = 语义_返回类型(声明);
-        符->地址备份 = 符->地址;
-        符->地址 = 参数偏移++;
+        ch->id_type_bak = ch->id_kind;
+        ch->id_kind = IDT_LOCAL;
+        ch->dt_size_bak = ch->dtype;
+        ch->dtype = type;
+        ch->fn_argc = decl->fn_argc;
+        ch->func_ret_type = sem_ret_type(decl);
+        ch->addr_bak = ch->addr;
+        ch->addr = param_off++;
         ++k;
     }
-    全_局部变量偏移 = ++参数偏移;
-    节点->偏移基准 = 全_局部变量偏移;
-    while (k < 声明块->子节点数量)
+    g_local_off = ++param_off;
+    node->off_base = g_local_off;
+    while (k < decl_blk->child_count)
     {
-        声明 = 声明块->子节点[k];
-        类型 = 语义_类型(声明);
-        符 = 声明->单词;
-        if (符->标识类型 == 标识类型_局部)
+        decl = decl_blk->child[k];
+        type = sem_type(decl);
+        ch = decl->sym;
+        if (ch->id_kind == IDT_LOCAL)
         {
-            printf("%d: 重复的局部变量定义 \n", 声明->行号);
+            printf("%d: duplicate local variable definition\n", decl->line);
             exit(-1);
         }
-        符->标识符类型备份 = 符->标识类型;
-        符->标识类型 = 标识类型_局部;
-        符->数据类型备份 = 符->数据类型;
-        符->数据类型 = 类型;
-        符->函数参数数量 = 声明->函数参数数量;
-        符->函数返回类型 = 语义_返回类型(声明);
-        符->地址备份 = 符->地址;
-        if (类型 == 数据类型_UINT64)
+        ch->id_type_bak = ch->id_kind;
+        ch->id_kind = IDT_LOCAL;
+        ch->dt_size_bak = ch->dtype;
+        ch->dtype = type;
+        ch->fn_argc = decl->fn_argc;
+        ch->func_ret_type = sem_ret_type(decl);
+        ch->addr_bak = ch->addr;
+        if (type == DT_UINT64)
         {
-            ++参数偏移;
+            ++param_off;
         }
-        符->地址 = ++参数偏移;
+        ch->addr = ++param_off;
         ++k;
     }
-    节点->操作数 = 参数偏移 - 全_局部变量偏移;
-    语义_语句(节点->子节点[1]);
-    符 = 全_词元表;
-    while (符->编码)
+    node->operand = param_off - g_local_off;
+    sem_stmt(node->child[1]);
+    ch = g_symtab;
+    while (ch->tok_id)
     {
-    if (符->标识类型 == 标识类型_局部)
+    if (ch->id_kind == IDT_LOCAL)
     {
-    符->标识类型 = 符->标识符类型备份;
-    符->数据类型 = 符->数据类型备份;
-    符->地址 = 符->地址备份;
+    ch->id_kind = ch->id_type_bak;
+    ch->dtype = ch->dt_size_bak;
+    ch->addr = ch->addr_bak;
     }
-    符 = 符 + 1;
+    ch = ch + 1;
     }
 }
-void 语义_声明组(struct 语法树节点结构 *组)
+void sem_decl_group(struct node_t *grp)
 {
-    int 基类型, k;
-    struct 语法树节点结构 *子;
-    struct 标识符结构 *符;
-    基类型 = 数据类型_INT;
+    int base_type, k;
+    struct node_t *subnode;
+    struct sym_t *ch;
+    base_type = DT_INT;
     k = 0;
-    if (组->子节点数量 && 组->子节点[0]->类型 == 节点_结构定义)
+    if (grp->child_count && grp->child[0]->type == ND_STRUCT_DEF)
     {
-        语义_结构定义(组->子节点[0]);
-        基类型 = 组->子节点[0]->操作数;
+        sem_struct_def(grp->child[0]);
+        base_type = grp->child[0]->operand;
         k = 1;
     }
-    else if (组->子节点数量 && 组->子节点[0]->类型 == 节点_类定义)
+    else if (grp->child_count && grp->child[0]->type == ND_CLASS_DEF)
     {
-        语义_类定义(组->子节点[0]);
-        基类型 = 组->子节点[0]->操作数;
+        sem_class_def(grp->child[0]);
+        base_type = grp->child[0]->operand;
         k = 1;
     }
-    else if (组->子节点数量 && 组->子节点[0]->类型 == 节点_枚举定义)
+    else if (grp->child_count && grp->child[0]->type == ND_ENUM_DEF)
     {
-        语义_枚举定义(组->子节点[0]);
+        sem_enum_def(grp->child[0]);
         k = 1;
     }
-    else if (组->语法类型 == 词元_struct || 组->语法类型 == 词元_结构 || 组->语法类型 == 词元_类 || 组->语法类型 == 词元_class)
+    else if (grp->syn_type == KW_STRUCT || grp->syn_type == KW_STRUCT_CN || grp->syn_type == KW_CLASS_CN || grp->syn_type == KW_CLASS)
     {
-        if (组->类型单词)
+        if (grp->type_sym)
         {
-            if (!组->类型单词->表示的结构体名称) 组->类型单词->表示的结构体名称 = 全_下个可用类型++;
-            基类型 = 组->类型单词->表示的结构体名称;
+            if (!grp->type_sym->struct_name) grp->type_sym->struct_name = g_next_dt++;
+            base_type = grp->type_sym->struct_name;
         }else
         {
-            基类型 = 全_下个可用类型++;
+            base_type = g_next_dt++;
         }
     }
-    else if (组->语法类型)
+    else if (grp->syn_type)
     {
-        基类型 = 语义_基本类型(组->语法类型);
+        base_type = sem_base_type(grp->syn_type);
     }
-    if (基类型 >= 数据类型_PTR)
+    if (base_type >= DT_PTR)
     {
-        printf("%d: 结构体数量超过上限 %d\n", 组->行号, 数据类型_PTR);
+        printf("%d: too many structs (limit %d)\n", grp->line, DT_PTR);
         exit(-1);
     }
-    while (k < 组->子节点数量)
+    while (k < grp->child_count)
     {
-        子 = 组->子节点[k];
-        if (子->类型 == 节点_全局声明)
+        subnode = grp->child[k];
+        if (subnode->type == ND_GLOBAL_DECL)
         {
-            if (子->单词->标识类型 == 标识类型_全局 || 子->单词->标识类型 == 标识类型_数字 || (子->单词->标识类型 == 标识类型_函数 && 子->单词->是否已定义))
-            { printf("%d: '%s' 重复定义\n", 子->行号, 子->单词->字符串); exit(-1); }
-            子->单词->标识类型 = 标识类型_全局;
-            子->单词->数据类型 = 基类型 + 子->指针层数 * 数据类型_PTR;
-            if (子->函数参数数量 != -1) 子->单词->数据类型 = 数据类型_函数 + 数据类型_PTR;
-            子->单词->函数参数数量 = 子->函数参数数量;
-            子->单词->函数返回类型 = 语义_返回类型(子);
-            子->单词->地址 = (int)全_数据段;
-            全_数据段 = 全_数据段 + (子->单词->数据类型 == 数据类型_UINT64 ? 8 : sizeof(int));
+            if (subnode->sym->id_kind == IDT_GLOBAL || subnode->sym->id_kind == IDT_NUM || (subnode->sym->id_kind == IDT_FUNC && subnode->sym->is_defined))
+            { printf("%d: '%s' is redefined\n", subnode->line, subnode->sym->str); exit(-1); }
+            subnode->sym->id_kind = IDT_GLOBAL;
+            subnode->sym->dtype = base_type + subnode->ptr_depth * DT_PTR;
+            if (subnode->fn_argc != -1) subnode->sym->dtype = DT_FUNC + DT_PTR;
+            subnode->sym->fn_argc = subnode->fn_argc;
+            subnode->sym->func_ret_type = sem_ret_type(subnode);
+            subnode->sym->addr = (int)g_data;
+            g_data = g_data + (subnode->sym->dtype == DT_UINT64 ? 8 : sizeof(int));
         }
-        else if (子->类型 == 节点_函数定义)
+        else if (subnode->type == ND_FUNC_DEF)
         {
-        语义_函数定义(子, 基类型 + 子->指针层数 * 数据类型_PTR);
+        sem_func_def(subnode, base_type + subnode->ptr_depth * DT_PTR);
         }
-        else if (子->类型 == 节点_函数声明)
+        else if (subnode->type == ND_FUNC_DECL)
         {
-        符 = 子->单词;
-        if (符->标识类型 == 标识类型_全局 || 符->标识类型 == 标识类型_数字 || 符->标识类型 == 标识类型_系统)
-        { printf("%d: 函数 '%s' 与已有变量/常量重名\n", 子->行号, 符->字符串); exit(-1); }
-        if (符->标识类型 == 标识类型_函数 && 符->是否已定义)
+        ch = subnode->sym;
+        if (ch->id_kind == IDT_GLOBAL || ch->id_kind == IDT_NUM || ch->id_kind == IDT_SYS)
+        { printf("%d: function '%s' clashes with an existing variable/constant\n", subnode->line, ch->str); exit(-1); }
+        if (ch->id_kind == IDT_FUNC && ch->is_defined)
         {
-        if (符->数据类型 != 基类型 + 子->指针层数 * 数据类型_PTR || 符->参数数量 != 子->子节点[0]->子节点数量)
-        { printf("%d: 函数 '%s' 的前向声明与定义不一致\n", 子->行号, 符->字符串); exit(-1); }
+        if (ch->dtype != base_type + subnode->ptr_depth * DT_PTR || ch->param_count != subnode->child[0]->child_count)
+        { printf("%d: forward declaration of '%s' does not match the definition\n", subnode->line, ch->str); exit(-1); }
         }else
         {
-        符->标识类型 = 标识类型_函数;
-        符->数据类型 = 基类型 + 子->指针层数 * 数据类型_PTR;
-        符->参数数量 = 子->子节点[0]->子节点数量;
+        ch->id_kind = IDT_FUNC;
+        ch->dtype = base_type + subnode->ptr_depth * DT_PTR;
+        ch->param_count = subnode->child[0]->child_count;
         }
         }
-        /* Deleted:/* 节点_函数声明: 旧版前向声明会完整恢复符号状态, 净效应为零, 此处保持一致 */
+
         ++k;
     }
 }
-void 语义分析(struct 语法树节点结构 *程序)
+void sem_analyze(struct node_t *program)
 {
     int k;
     k = 0;
-    while (k < 程序->子节点数量)
+    while (k < program->child_count)
     {
-        语义_声明组(程序->子节点[k]);
+        sem_decl_group(program->child[k]);
         ++k;
     }
 }
-/* ================= 语义分析 pass 结束 ================= */
 
-/* 登记"载全操作数是数据地址"的操作数槽号, 规范化据此精确改写为 载址 */
-void 登记地址槽()
+void reg_addr_slot()
 {
-    int 槽;
-    if (全_地址槽数 >= 全_地址槽容)
+    int sl;
+    if (g_addr_slot_count >= g_addr_slot_cap)
     {
-        全_地址槽容 = 全_地址槽容 ? 全_地址槽容 * 2 : 256;
-        全_地址槽 = realloc(全_地址槽, 全_地址槽容 * sizeof(int));
-        if (!全_地址槽) { printf("内存不足: 地址槽扩容\n"); exit(-1); }
+        g_addr_slot_cap = g_addr_slot_cap ? g_addr_slot_cap * 2 : 256;
+        g_addr_slot = realloc(g_addr_slot, g_addr_slot_cap * sizeof(int));
+        if (!g_addr_slot) { printf("out of memory: growing the address slot table\n"); exit(-1); }
     }
-    槽 = ((int)全_代码段 - (int)起始_全_代码段) / sizeof(int);
-    全_地址槽[全_地址槽数] = 槽;
-    全_地址槽数 = 全_地址槽数 + 1;
+    sl = ((int)g_code - (int)g_code_base) / sizeof(int);
+    g_addr_slot[g_addr_slot_count] = sl;
+    g_addr_slot_count = g_addr_slot_count + 1;
 }
 
-/* 左值判定: 等价于直发版对"最后一条指令是取值指令"的检查 */
-int 是左值(struct 语法树节点结构 *节点)
+int is_lval(struct node_t *node)
 {
-    if (节点->类型 == 节点_强转)
-        return 是左值(节点->子节点[0]);
-    if (节点->类型 == 节点_一元表达式 && 节点->操作数 == 标点_加号)
-        return 是左值(节点->子节点[0]);
-    if (节点->类型 == 节点_一元表达式 && 节点->操作数 == 标点_星号)
+    if (node->type == ND_CAST)
+        return is_lval(node->child[0]);
+    if (node->type == ND_UNARY && node->operand == TK_PLUS)
+        return is_lval(node->child[0]);
+    if (node->type == ND_UNARY && node->operand == TK_STAR)
         return 1;
-    if (节点->类型 == 节点_标识符 || 节点->类型 == 节点_成员 || 节点->类型 == 节点_下标)
-        return 节点->数据类型 <= 数据类型_INT || 节点->数据类型 >= 数据类型_PTR;
+    if (node->type == ND_IDENT || node->type == ND_MEMBER || node->type == ND_INDEX)
+        return node->dtype <= DT_INT || node->dtype >= DT_PTR;
     return 0;
 }
-/* 遍历表达式树发射虚拟机指令。取地址=1时抑制末尾取值指令,等价于直发版的--全_代码段 */
-void 生成表达式(struct 语法树节点结构 *节点, int 取地址)
+
+void gen_expr(struct node_t *node, int addr_of)
 {
-    int t, sz, 运算;
+    int t, sz, arith;
     int *b;
-    struct 标识符结构 *单词;
-    struct 函数修补结构 *函数修补点;
-    struct 语法树节点结构 *左, *右;
+    struct sym_t *sym;
+    struct patch_t *patch_pt;
+    struct node_t *left, *right;
 
-    if (!节点) return;
-    if (全_代码段 > 起始_全_代码段 + 源码缓冲区大小 / 4 - 1024)
-    { printf("%d: 代码段缓冲区不足\n", 节点->行号); exit(-1); }
-    运算 = 节点->操作数;
-    switch (节点->类型)
+    if (!node) return;
+    if (g_code > g_code_base + src_buf_size / 4 - 1024)
+    { printf("%d: code section buffer overflow\n", node->line); exit(-1); }
+    arith = node->operand;
+    switch (node->type)
     {
-        case 节点_整数字面量:
-        case 节点_字符串字面量:
+        case ND_INT_LIT:
+        case ND_STR_LIT:
 
-            *++全_代码段 = 载全;
-            *++全_代码段 = 节点->操作数;
-            if (节点->类型 == 节点_字符串字面量) 登记地址槽();
+            *++g_code = ld_all;
+            *++g_code = node->operand;
+            if (node->type == ND_STR_LIT) reg_addr_slot();
             break;
 
-        case 节点_标识符:
+        case ND_IDENT:
 
-            *++全_代码段 = 节点->标志;
-            *++全_代码段 = 节点->操作数;
-            if (节点->标志 == 载全) 登记地址槽();
-            if (节点->标志 == 载函)
+            *++g_code = node->flag;
+            *++g_code = node->operand;
+            if (node->flag == ld_all) reg_addr_slot();
+            if (node->flag == ld_fn)
             {
-                函数修补点 = malloc(sizeof(struct 函数修补结构));
-                if (!函数修补点) { printf("内存不足: 函数地址修补点 '%s'\n", 节点->单词->字符串); exit(-1); }
-                函数修补点->地址 = 全_代码段;
-                函数修补点->函数标识符 = 节点->单词;
-                函数修补点->行号 = 节点->行号;
-                函数修补点->下个待修补引用点 = 全_函数修补列表;
-                全_函数修补列表 = 函数修补点;
+                patch_pt = malloc(sizeof(struct patch_t));
+                if (!patch_pt) { printf("out of memory: function address patch point '%s'\n", node->sym->str); exit(-1); }
+                patch_pt->addr = g_code;
+                patch_pt->func_ident = node->sym;
+                patch_pt->line = node->line;
+                patch_pt->next_pending_ref = g_func_patches;
+                g_func_patches = patch_pt;
             }
-            if (!取地址)
-            发射取值(节点->数据类型);
+            if (!addr_of)
+            emit_load(node->dtype);
             break;
 
-        case 节点_调用:
+        case ND_CALL:
 
             t = 0;
-            while (t < 节点->子节点数量)
+            while (t < node->child_count)
             {
-            生成表达式(节点->子节点[t], 0);
-            *++全_代码段 = 压栈;
+            gen_expr(node->child[t], 0);
+            *++g_code = op_push;
             ++t;
             }
-            单词 = 节点->单词;
-            if (单词->标识类型 == 标识类型_系统)
+            sym = node->sym;
+            if (sym->id_kind == IDT_SYS)
             {
-            *++全_代码段 = 单词->地址;
+            *++g_code = sym->addr;
             }
-            else if (单词->地址)
+            else if (sym->addr)
             {
-            *++全_代码段 = 跳子;
-            *++全_代码段 = 单词->地址;
+            *++g_code = jmp_sub;
+            *++g_code = sym->addr;
             }else
             {
-            *++全_代码段 = 跳子;
-            函数修补点 = malloc(sizeof(struct 函数修补结构));
-            if (!函数修补点) { printf("内存不足: 函数修补点 '%s'\n", 单词->字符串); exit(-1); }
-            函数修补点->地址 = ++全_代码段;
-            函数修补点->函数标识符 = 单词;
-            函数修补点->下个待修补引用点 = 全_函数修补列表;
-            全_函数修补列表 = 函数修补点;
-            *函数修补点->地址 = 0;
+            *++g_code = jmp_sub;
+            patch_pt = malloc(sizeof(struct patch_t));
+            if (!patch_pt) { printf("out of memory: function patch point '%s'\n", sym->str); exit(-1); }
+            patch_pt->addr = ++g_code;
+            patch_pt->func_ident = sym;
+            patch_pt->next_pending_ref = g_func_patches;
+            g_func_patches = patch_pt;
+            *patch_pt->addr = 0;
             }
-            if (节点->子节点数量)
+            if (node->child_count)
             {
-            *++全_代码段 = 栈跳;
-            *++全_代码段 = 节点->子节点数量;
+            *++g_code = stack_skip;
+            *++g_code = node->child_count;
             }
             break;
 
-        case 节点_间接调用:
+        case ND_INDIRECT_CALL:
 
-            左 = 节点->子节点[0];
-            if (左->类型 == 节点_成员 && 左->标志)
+            left = node->child[0];
+            if (left->type == ND_MEMBER && left->flag)
             {
                 t = 1;
-                while (t < 节点->子节点数量)
+                while (t < node->child_count)
                 {
-                    生成表达式(节点->子节点[t], 0);
-                    *++全_代码段 = 压栈;
+                    gen_expr(node->child[t], 0);
+                    *++g_code = op_push;
                     ++t;
                 }
-                生成表达式(左->子节点[0], 0);
-                *++全_代码段 = 压栈;
-                *++全_代码段 = 载整;
-                if (左->操作数)
+                gen_expr(left->child[0], 0);
+                *++g_code = op_push;
+                *++g_code = ld_int;
+                if (left->operand)
                 {
-                    *++全_代码段 = 压栈;
-                    *++全_代码段 = 载全;
-                    *++全_代码段 = 左->操作数;
-                    *++全_代码段 = 相加;
+                    *++g_code = op_push;
+                    *++g_code = ld_all;
+                    *++g_code = left->operand;
+                    *++g_code = op_add;
                 }
-                *++全_代码段 = 载整;
-                *++全_代码段 = 跳累;
-                *++全_代码段 = 节点->子节点数量;
-                *++全_代码段 = 栈跳;
-                *++全_代码段 = 节点->子节点数量;
+                *++g_code = ld_int;
+                *++g_code = jmp_acc;
+                *++g_code = node->child_count;
+                *++g_code = stack_skip;
+                *++g_code = node->child_count;
                 break;
             }
             t = 1;
-            while (t < 节点->子节点数量)
+            while (t < node->child_count)
             {
-                生成表达式(节点->子节点[t], 0);
-                *++全_代码段 = 压栈;
+                gen_expr(node->child[t], 0);
+                *++g_code = op_push;
                 ++t;
             }
-            生成表达式(节点->子节点[0], 0);
-            *++全_代码段 = 跳累;
-            *++全_代码段 = 节点->子节点数量 - 1;
-            if (节点->子节点数量 > 1)
+            gen_expr(node->child[0], 0);
+            *++g_code = jmp_acc;
+            *++g_code = node->child_count - 1;
+            if (node->child_count > 1)
             {
-                *++全_代码段 = 栈跳;
-                *++全_代码段 = 节点->子节点数量 - 1;
+                *++g_code = stack_skip;
+                *++g_code = node->child_count - 1;
             }
             break;
 
-            case 节点_新建:
+            case ND_NEW:
 
-            *++全_代码段 = 跳子;
-            单词 = 全_类信息[节点->类型单词->表示的结构体名称].构造单词;
-            if (单词->地址)
+            *++g_code = jmp_sub;
+            sym = g_classes[node->type_sym->struct_name].make_sym;
+            if (sym->addr)
             {
-            *++全_代码段 = 单词->地址;
+            *++g_code = sym->addr;
             }else
             {
-            函数修补点 = malloc(sizeof(struct 函数修补结构));
-            if (!函数修补点) { printf("内存不足: 构造器修补点 '%s'\n", 单词->字符串); exit(-1); }
-            函数修补点->地址 = ++全_代码段;
-            函数修补点->函数标识符 = 单词;
-            函数修补点->行号 = 节点->行号;
-            函数修补点->下个待修补引用点 = 全_函数修补列表;
-            全_函数修补列表 = 函数修补点;
-            *函数修补点->地址 = 0;
+            patch_pt = malloc(sizeof(struct patch_t));
+            if (!patch_pt) { printf("out of memory: constructor patch point '%s'\n", sym->str); exit(-1); }
+            patch_pt->addr = ++g_code;
+            patch_pt->func_ident = sym;
+            patch_pt->line = node->line;
+            patch_pt->next_pending_ref = g_func_patches;
+            g_func_patches = patch_pt;
+            *patch_pt->addr = 0;
             }
             break;
 
-        case 节点_强转:
+        case ND_CAST:
 
-            生成表达式(节点->子节点[0], 取地址);
+            gen_expr(node->child[0], addr_of);
             break;
 
-        case 节点_一元表达式:
+        case ND_UNARY:
 
-            switch (运算)
+            switch (arith)
             {
-                case 标点_星号:
+                case TK_STAR:
 
-                    生成表达式(节点->子节点[0], 0);
-                    if (!取地址) 发射取值(节点->数据类型);
+                    gen_expr(node->child[0], 0);
+                    if (!addr_of) emit_load(node->dtype);
                     break;
 
-                case 标点_按位与:
+                case TK_AMP:
 
-                    生成表达式(节点->子节点[0], 1);
+                    gen_expr(node->child[0], 1);
                     break;
 
                 case '!':
 
-                    生成表达式(节点->子节点[0], 0);
-                    *++全_代码段 = 压栈; *++全_代码段 = 载全; *++全_代码段 = 0; *++全_代码段 = 等于;
+                    gen_expr(node->child[0], 0);
+                    *++g_code = op_push; *++g_code = ld_all; *++g_code = 0; *++g_code = op_eq;
                     break;
 
                 case '~':
 
-                    生成表达式(节点->子节点[0], 0);
-                    *++全_代码段 = 压栈; *++全_代码段 = 载全; *++全_代码段 = -1; *++全_代码段 = 异或;
+                    gen_expr(node->child[0], 0);
+                    *++g_code = op_push; *++g_code = ld_all; *++g_code = -1; *++g_code = op_bxor;
                     break;
 
-                case 标点_加号:
+                case TK_PLUS:
 
-                    生成表达式(节点->子节点[0], 取地址);
+                    gen_expr(node->child[0], addr_of);
                     break;
 
-                case 标点_减号:
+                case TK_MINUS:
 
-                    *++全_代码段 = 载全; *++全_代码段 = -1; *++全_代码段 = 压栈;
-                    生成表达式(节点->子节点[0], 0);
-                    *++全_代码段 = 相乘;
+                    *++g_code = ld_all; *++g_code = -1; *++g_code = op_push;
+                    gen_expr(node->child[0], 0);
+                    *++g_code = op_mul;
                     break;
 
-                case 标点_自增号:
-                case 标点_自减号:
+                case TK_INC:
+                case TK_DEC:
 
-                    左 = 节点->子节点[0];
-                    if (!是左值(左))
+                    left = node->child[0];
+                    if (!is_lval(left))
                     {
-                        printf("%d: 自增自减运算中左值无效 \n", 节点->行号);
+                        printf("%d: invalid lvalue in an increment/decrement\n", node->line);
                         exit(-1);
                     }
-                    sz = 类型元素大小(左->数据类型);
-                    生成表达式(左, 1);
-                    *++全_代码段 = 压栈;
-                    发射取值(左->数据类型);
-                    *++全_代码段 = 压栈;
-                    *++全_代码段 = 载全;
-                    *++全_代码段 = sz;
-                    *++全_代码段 = (运算 == 标点_自增号) ? 相加 : 相减;
-                    发射存值(左->数据类型);
+                    sz = elem_size(left->dtype);
+                    gen_expr(left, 1);
+                    *++g_code = op_push;
+                    emit_load(left->dtype);
+                    *++g_code = op_push;
+                    *++g_code = ld_all;
+                    *++g_code = sz;
+                    *++g_code = (arith == TK_INC) ? op_add : op_sub;
+                    emit_store(left->dtype);
 
-                    if (节点->标志)
+                    if (node->flag)
                     {
-                        *++全_代码段 = 压栈; *++全_代码段 = 载全; *++全_代码段 = sz;
-                        *++全_代码段 = (运算 == 标点_自增号) ? 相减 : 相加;
+                        *++g_code = op_push; *++g_code = ld_all; *++g_code = sz;
+                        *++g_code = (arith == TK_INC) ? op_sub : op_add;
                     }
                     break;
 
-                default: printf("%d: 未知的一元运算符 %d\n", 节点->行号, 运算);exit(-1);
+                default: printf("%d: unknown unary operator %d\n", node->line, arith);exit(-1);
             }
             break;
 
-        case 节点_二元表达式:
+        case ND_BINARY:
 
-            左 = 节点->子节点[0];
-            右 = 节点->子节点[1];
-            if (运算 == 标点_赋值号)
+            left = node->child[0];
+            right = node->child[1];
+            if (arith == TK_ASSIGN)
             {
-            if (!是左值(左))
+            if (!is_lval(left))
             {
-            printf("%d: 在赋值操作中左值无效 \n", 节点->行号);
+            printf("%d: invalid lvalue in an assignment\n", node->line);
             exit(-1);
             }
-            生成表达式(左, 1);
-            *++全_代码段 = 压栈;
-            生成表达式(右, 0);
-            发射存值(左->数据类型);
+            gen_expr(left, 1);
+            *++g_code = op_push;
+            gen_expr(right, 0);
+            emit_store(left->dtype);
             break;
             }
-            生成表达式(左, 0);
-            if (运算 == 标点_逻辑或)
+            gen_expr(left, 0);
+            if (arith == TK_OR)
             {
-            *++全_代码段 = 非零跳;
-            b = ++全_代码段;
-            生成表达式(右, 0);
-            *b = (int)(全_代码段 + 1);
+            *++g_code = jmp_nz;
+            b = ++g_code;
+            gen_expr(right, 0);
+            *b = (int)(g_code + 1);
             break;
             }
-            if (运算 == 标点_逻辑与)
+            if (arith == TK_AND)
             {
-            *++全_代码段 = 零跳;
-            b = ++全_代码段;
-            生成表达式(右, 0);
-            *b = (int)(全_代码段 + 1);
+            *++g_code = jmp_zero;
+            b = ++g_code;
+            gen_expr(right, 0);
+            *b = (int)(g_code + 1);
             break;
             }
-            *++全_代码段 = 压栈;
-            生成表达式(右, 0);
-            if (运算 == 标点_加号)
+            *++g_code = op_push;
+            gen_expr(right, 0);
+            if (arith == TK_PLUS)
             {
-                sz = 类型元素大小(左->数据类型);
+                sz = elem_size(left->dtype);
                 if (sz > 1)
                 {
-                    *++全_代码段 = 压栈;
-                    *++全_代码段 = 载全;
-                    *++全_代码段 = sz;
-                    *++全_代码段 = 相乘;
+                    *++g_code = op_push;
+                    *++g_code = ld_all;
+                    *++g_code = sz;
+                    *++g_code = op_mul;
                 }
-                *++全_代码段 = 相加;
+                *++g_code = op_add;
                 break;
             }
-            if (运算 == 标点_减号)
+            if (arith == TK_MINUS)
             {
-                sz = 类型元素大小(左->数据类型);
-                if (左->数据类型 == 右->数据类型 && sz > 1)
+                sz = elem_size(left->dtype);
+                if (left->dtype == right->dtype && sz > 1)
                 {
-                    *++全_代码段 = 相减;
-                    *++全_代码段 = 压栈;
-                    *++全_代码段 = 载全;
-                    *++全_代码段 = sz;
-                    *++全_代码段 = 相除;
+                    *++g_code = op_sub;
+                    *++g_code = op_push;
+                    *++g_code = ld_all;
+                    *++g_code = sz;
+                    *++g_code = op_div;
                 }else if (sz > 1)
                 {
-                    *++全_代码段 = 压栈;
-                    *++全_代码段 = 载全;
-                    *++全_代码段 = sz;
-                    *++全_代码段 = 相乘;
-                    *++全_代码段 = 相减;
+                    *++g_code = op_push;
+                    *++g_code = ld_all;
+                    *++g_code = sz;
+                    *++g_code = op_mul;
+                    *++g_code = op_sub;
                 }else
                 {
-                    *++全_代码段 = 相减;
+                    *++g_code = op_sub;
                 }
                 break;
             }
-            *++全_代码段 = 位或 + (运算 - 标点_按位或);
+            *++g_code = op_bor + (arith - TK_PIPE);
             break;
 
-        case 节点_条件:
+        case ND_COND:
 
-            生成表达式(节点->子节点[0], 0);
-            *++全_代码段 = 零跳;
-            b = ++全_代码段;
-            生成表达式(节点->子节点[1], 取地址);
-            *b = (int)(全_代码段 + 3);
-            *++全_代码段 = 任跳;
-            b = ++全_代码段;
-            生成表达式(节点->子节点[2], 取地址);
-            *b = (int)(全_代码段 + 1);
+            gen_expr(node->child[0], 0);
+            *++g_code = jmp_zero;
+            b = ++g_code;
+            gen_expr(node->child[1], addr_of);
+            *b = (int)(g_code + 3);
+            *++g_code = jmp;
+            b = ++g_code;
+            gen_expr(node->child[2], addr_of);
+            *b = (int)(g_code + 1);
             break;
 
-        case 节点_成员:
+        case ND_MEMBER:
 
-            if (节点->标志)
-            { printf("%d: 方法 '%s' 只能作为调用目标使用\n", 节点->行号, 节点->值); exit(-1); }
-            生成表达式(节点->子节点[0], 0);
-            if (节点->操作数)
+            if (node->flag)
+            { printf("%d: method '%s' can only be used as a call target\n", node->line, node->val); exit(-1); }
+            gen_expr(node->child[0], 0);
+            if (node->operand)
             {
-                *++全_代码段 = 压栈;
-                *++全_代码段 = 载全;
-                *++全_代码段 = 节点->操作数;
-                *++全_代码段 = 相加;
+                *++g_code = op_push;
+                *++g_code = ld_all;
+                *++g_code = node->operand;
+                *++g_code = op_add;
             }
-            if (!取地址)
-            发射取值(节点->数据类型);
+            if (!addr_of)
+            emit_load(node->dtype);
             break;
 
-        case 节点_下标:
+        case ND_INDEX:
 
-            生成表达式(节点->子节点[0], 0);
-            *++全_代码段 = 压栈;
-            生成表达式(节点->子节点[1], 0);
-            sz = 类型元素大小(节点->子节点[0]->数据类型);
+            gen_expr(node->child[0], 0);
+            *++g_code = op_push;
+            gen_expr(node->child[1], 0);
+            sz = elem_size(node->child[0]->dtype);
             if (sz > 1)
             {
-                *++全_代码段 = 压栈;
-                *++全_代码段 = 载全;
-                *++全_代码段 = sz;
-                *++全_代码段 = 相乘;
+                *++g_code = op_push;
+                *++g_code = ld_all;
+                *++g_code = sz;
+                *++g_code = op_mul;
             }
-            *++全_代码段 = 相加;
-            if (!取地址)
-            发射取值(节点->数据类型);
+            *++g_code = op_add;
+            if (!addr_of)
+            emit_load(node->dtype);
             break;
 
-        default: printf("%d: 未知的表达式节点 %d\n", 节点->行号, 节点->类型);exit(-1);
+        default: printf("%d: unknown expression node %d\n", node->line, node->type);exit(-1);
     }
 }
-/* 遍历语句树发射虚拟机指令: case差值链/break修补链/标签修补与直发版逐条对齐 */
-void 生成语句(struct 语法树节点结构 *节点)
+
+void gen_stmt(struct node_t *node)
 {
-    int *a, *b, *d, k, i, *跳转地址, 旧分支数;
-    struct 标签结构 *标签;
-    struct label修补结构 *标签修补,*标签前向修补,*临时修补;
+    int *a, *b, *d, k, i, *jmp_addr, old_case_count;
+    struct label_t *label;
+    struct label_patch_t *label_patch,*label_fwd_patch,*tmp_patch;
 
-    if (!节点) return;
-    if (全_代码段 > 起始_全_代码段 + 源码缓冲区大小 / 4 - 1024){printf("%d: 代码段缓冲区不足\n", 节点->行号);exit(-1);}
-    if (全_数据段 > 起始_全_数据段 + 源码缓冲区大小 - 4096){printf("%d: 数据段缓冲区不足\n", 节点->行号);exit(-1);}
-    switch (节点->类型)
+    if (!node) return;
+    if (g_code > g_code_base + src_buf_size / 4 - 1024){printf("%d: code section buffer overflow\n", node->line);exit(-1);}
+    if (g_data > g_data_base + src_buf_size - 4096){printf("%d: data section buffer overflow\n", node->line);exit(-1);}
+    switch (node->type)
     {
-        case 节点_函数定义:
+        case ND_FUNC_DEF:
 
-            节点->单词->地址 = (int)(全_代码段 + 1);
-            *++全_代码段 = 入子;
-            *++全_代码段 = 节点->操作数;
-            生成语句(节点->子节点[1]);
-            *++全_代码段 = 出子;
+            node->sym->addr = (int)(g_code + 1);
+            *++g_code = enter_sub;
+            *++g_code = node->operand;
+            gen_stmt(node->child[1]);
+            *++g_code = exit_sub;
             break;
 
-        case 节点_块:
+        case ND_BLOCK:
 
             k = 0;
-            while (k < 节点->子节点数量){生成语句(节点->子节点[k]); ++k;}
+            while (k < node->child_count){gen_stmt(node->child[k]); ++k;}
             break;
 
-        case 节点_表达式语句:
+        case ND_EXPR_STMT:
 
-            生成表达式(节点->子节点[0], 0);
+            gen_expr(node->child[0], 0);
             break;
 
-        case 节点_空语句:
+        case ND_EMPTY:
 
             break;
 
-        case 节点_如果:
+        case ND_IF:
 
-            生成表达式(节点->子节点[0], 0);
-            *++全_代码段 = 零跳;
-            b = ++全_代码段;
-            生成语句(节点->子节点[1]);
-            if (节点->子节点数量 > 2)
+            gen_expr(node->child[0], 0);
+            *++g_code = jmp_zero;
+            b = ++g_code;
+            gen_stmt(node->child[1]);
+            if (node->child_count > 2)
             {
-            *b = (int)(全_代码段 + 3);
-            *++全_代码段 = 任跳;
-            b = ++全_代码段;
-            生成语句(节点->子节点[2]);
+            *b = (int)(g_code + 3);
+            *++g_code = jmp;
+            b = ++g_code;
+            gen_stmt(node->child[2]);
             }
-            *b = (int)(全_代码段 + 1);
+            *b = (int)(g_code + 1);
             break;
 
-        case 节点_循环:
+        case ND_WHILE:
 
-            a = 全_代码段 + 1;
-            生成表达式(节点->子节点[0], 0);
-            *++全_代码段 = 零跳;
-            b = ++全_代码段;
-            全_跳出深度 = 全_跳出深度 + 1;
-            生成语句(节点->子节点[1]);
-            全_跳出深度 = 全_跳出深度 - 1;
-            *++全_代码段 = 任跳;
-            *++全_代码段 = (int)a;
-            *b = (int)(全_代码段 + 1);
+            a = g_code + 1;
+            gen_expr(node->child[0], 0);
+            *++g_code = jmp_zero;
+            b = ++g_code;
+            g_break_depth = g_break_depth + 1;
+            gen_stmt(node->child[1]);
+            g_break_depth = g_break_depth - 1;
+            *++g_code = jmp;
+            *++g_code = (int)a;
+            *b = (int)(g_code + 1);
             break;
 
-        case 节点_选择:
+        case ND_SWITCH:
 
-            生成表达式(节点->子节点[0], 0);
-            a = 全_case语句修补;
-            *++全_代码段 = 任跳;
-            全_case语句修补 = ++全_代码段;
-            b = 全_break语句修补;
-            d = 全_default语句修补;
-            全_break语句修补 = 全_default语句修补 = 0;
-            旧分支数 = 全_分支数;
-            全_分支数 = 0;
-            全_跳出深度 = 全_跳出深度 + 1;
-            生成语句(节点->子节点[1]);
-            全_跳出深度 = 全_跳出深度 - 1;
-            全_分支数 = 旧分支数;
-            *全_case语句修补 = 全_default语句修补 ? (int)全_default语句修补 : (int)(全_代码段 + 1);
-            全_case语句修补 = a;
+            gen_expr(node->child[0], 0);
+            a = g_case_patches;
+            *++g_code = jmp;
+            g_case_patches = ++g_code;
+            b = g_break_patches;
+            d = g_default_patches;
+            g_break_patches = g_default_patches = 0;
+            old_case_count = g_case_count;
+            g_case_count = 0;
+            g_break_depth = g_break_depth + 1;
+            gen_stmt(node->child[1]);
+            g_break_depth = g_break_depth - 1;
+            g_case_count = old_case_count;
+            *g_case_patches = g_default_patches ? (int)g_default_patches : (int)(g_code + 1);
+            g_case_patches = a;
 
-            while (全_break语句修补)
+            while (g_break_patches)
                     {
-                            a = (int *)*全_break语句修补;
-                    *全_break语句修补 = (int)(全_代码段 + 1);
-                    全_break语句修补 = a;
+                            a = (int *)*g_break_patches;
+                    *g_break_patches = (int)(g_code + 1);
+                    g_break_patches = a;
                     }
 
-            全_break语句修补 = b;
-            全_default语句修补 = d;
+            g_break_patches = b;
+            g_default_patches = d;
             break;
 
-        case 节点_分支:
+        case ND_CASE:
 
-            if (!全_case语句修补) { printf("%d: 分支 语句不在 选择 语句内\n", 节点->行号); exit(-1); }
-            *++全_代码段 = 任跳; ++全_代码段;
-            *全_代码段 = (int)(全_代码段 + 7);
-            *++全_代码段 = 压栈;
-            i = *全_case语句修补;
-            *全_case语句修补 = (int)全_代码段;
-            生成表达式(节点->子节点[0], 0);
-            if (全_代码段[-1] != 载全)
+            if (!g_case_patches) { printf("%d: 'case' outside of a 'switch'\n", node->line); exit(-1); }
+            *++g_code = jmp; ++g_code;
+            *g_code = (int)(g_code + 7);
+            *++g_code = op_push;
+            i = *g_case_patches;
+            *g_case_patches = (int)g_code;
+            gen_expr(node->child[0], 0);
+            if (g_code[-1] != ld_all)
             {
-            printf("%d: 无效的 分支 常量 \n", 节点->行号);
+            printf("%d: invalid 'case' constant\n", node->line);
             exit(-1);
             }
-            *全_代码段 = *全_代码段 - i;
-            if (全_分支数 && !*全_代码段)
-            { printf("%d: 重复的 分支 常量\n", 节点->行号); exit(-1); }
-            全_分支数 = 全_分支数 + 1;
-            *++全_代码段 = 相减;
-            *++全_代码段 = 非零跳;
-            全_case语句修补 = ++全_代码段;
-            *全_代码段 = i + 全_代码段[-3];
-            生成语句(节点->子节点[1]);
+            *g_code = *g_code - i;
+            if (g_case_count && !*g_code)
+            { printf("%d: duplicate 'case' constant\n", node->line); exit(-1); }
+            g_case_count = g_case_count + 1;
+            *++g_code = op_sub;
+            *++g_code = jmp_nz;
+            g_case_patches = ++g_code;
+            *g_code = i + g_code[-3];
+            gen_stmt(node->child[1]);
             break;
 
-        case 节点_跳出:
+        case ND_BREAK:
 
-            if (全_跳出深度 <= 0) { printf("%d: 跳出 语句不在 当/选择 语句内\n", 节点->行号); exit(-1); }
-            *++全_代码段 = 任跳;
-            *++全_代码段 = (int)全_break语句修补;
-            全_break语句修补 = 全_代码段;
+            if (g_break_depth <= 0) { printf("%d: 'break' outside of a loop or 'switch'\n", node->line); exit(-1); }
+            *++g_code = jmp;
+            *++g_code = (int)g_break_patches;
+            g_break_patches = g_code;
             break;
 
-        case 节点_默认:
+        case ND_DEFAULT:
 
-            if (!全_case语句修补) { printf("%d: 默认 语句不在 选择 语句内\n", 节点->行号); exit(-1); }
-            全_default语句修补 = 全_代码段 + 1;
-            生成语句(节点->子节点[0]);
+            if (!g_case_patches) { printf("%d: 'default' outside of a 'switch'\n", node->line); exit(-1); }
+            g_default_patches = g_code + 1;
+            gen_stmt(node->child[0]);
             break;
 
-        case 节点_跳转:
+        case ND_GOTO:
 
-            标签 = 查找标签(节点->值);
-            if (!标签)
+            label = find_label(node->val);
+            if (!label)
             {
-                标签 = 添加标签(节点->值);
+                label = add_label(node->val);
             }
-            *++全_代码段 = 任跳;
-            跳转地址 = ++全_代码段;
-            *跳转地址 = 0;
-            if (标签->是否已定义)
+            *++g_code = jmp;
+            jmp_addr = ++g_code;
+            *jmp_addr = 0;
+            if (label->is_defined)
             {
-                *跳转地址 = 标签->目标地址;
+                *jmp_addr = label->target_addr;
             }
             else {
-                标签修补 = malloc(sizeof(struct label修补结构));
-                if (!标签修补) { printf("内存不足: 标签修补点 '%s'\n", 节点->值); exit(-1); }
-                标签修补->地址 = 跳转地址;
-                标签修补->行号 = 节点->行号;
-                标签修补->下个修补点 = 标签->待修补应用点列表;
-                标签->待修补应用点列表 = 标签修补;
+                label_patch = malloc(sizeof(struct label_patch_t));
+                if (!label_patch) { printf("out of memory: label patch point '%s'\n", node->val); exit(-1); }
+                label_patch->addr = jmp_addr;
+                label_patch->line = node->line;
+                label_patch->next_patch = label->pending_patches;
+                label->pending_patches = label_patch;
             }
             break;
 
-        case 节点_标签:
+        case ND_LABEL:
 
-            标签 = 查找标签(节点->值);
-            if (!标签)
+            label = find_label(node->val);
+            if (!label)
             {
-                标签 = 添加标签(节点->值);
+                label = add_label(node->val);
             }
-            if (标签->是否已定义)
+            if (label->is_defined)
             {
-                printf("%d: 重复的标签定义 '%s'\n", 节点->行号, 节点->值);
+                printf("%d: duplicate label '%s'\n", node->line, node->val);
                 exit(-1);
             }
-            标签->是否已定义 = 1;
-            标签->目标地址 = (int)(全_代码段 + 1);
-            标签前向修补 = 标签->待修补应用点列表;
-            while (标签前向修补)
+            label->is_defined = 1;
+            label->target_addr = (int)(g_code + 1);
+            label_fwd_patch = label->pending_patches;
+            while (label_fwd_patch)
             {
-                *(标签前向修补->地址) = 标签->目标地址; 临时修补 = 标签前向修补;
-                标签前向修补 = 标签前向修补->下个修补点; free(临时修补);
+                *(label_fwd_patch->addr) = label->target_addr; tmp_patch = label_fwd_patch;
+                label_fwd_patch = label_fwd_patch->next_patch; free(tmp_patch);
             }
-            标签->待修补应用点列表 = ((void *)0);
-            生成语句(节点->子节点[0]);
+            label->pending_patches = ((void *)0);
+            gen_stmt(node->child[0]);
             break;
 
-        case 节点_返回:
+        case ND_RETURN:
 
-            if (节点->子节点数量)
-            生成表达式(节点->子节点[0], 0);
-            *++全_代码段 = 出子;
+            if (node->child_count)
+            gen_expr(node->child[0], 0);
+            *++g_code = exit_sub;
             break;
 
         default:
-            printf("%d: 未知的语句节点 %d\n", 节点->行号, 节点->类型);
+            printf("%d: unknown statement node %d\n", node->line, node->type);
             exit(-1);
     }
 }
-/* 遍历整棵语法树生成虚拟机指令, 随后回填标签与函数前向引用 */
-void 生成虚拟机指令(struct 语法树节点结构 *程序节点)
+
+void gen_vm_code(struct node_t *program_node)
 {
     int k, j, m, i;
-    struct 语法树节点结构 *组, *子;
-    struct 函数修补结构 *函数修补点;
+    struct node_t *grp, *subnode;
+    struct patch_t *patch_pt;
     k = 0;
-    while (k < 程序节点->子节点数量)
+    while (k < program_node->child_count)
     {
-        组 = 程序节点->子节点[k];
+        grp = program_node->child[k];
         j = 0;
-        while (j < 组->子节点数量)
+        while (j < grp->child_count)
         {
-            子 = 组->子节点[j];
-            if (子->类型 == 节点_函数定义) 生成语句(子);
-            else if (子->类型 == 节点_类定义)
+            subnode = grp->child[j];
+            if (subnode->type == ND_FUNC_DEF) gen_stmt(subnode);
+            else if (subnode->type == ND_CLASS_DEF)
             {
                 m = 0;
-                while (m < 子->子节点数量)
+                while (m < subnode->child_count)
                 {
-                    if (子->子节点[m]->类型 == 节点_函数定义) 生成语句(子->子节点[m]);
+                    if (subnode->child[m]->type == ND_FUNC_DEF) gen_stmt(subnode->child[m]);
                     ++m;
                 }
             }
@@ -3424,2085 +3402,2023 @@ void 生成虚拟机指令(struct 语法树节点结构 *程序节点)
         }
         ++k;
     }
-    /* 类构造器: 按编号顺序发射于用户代码之后; 先填本类全部虚表槽(含继承槽), 再分配对象并写入虚表指针 */
-    k = 数据类型_函数 + 1;
-    while (k < 全_下个可用类型)
+
+    k = DT_FUNC + 1;
+    while (k < g_next_dt)
         {
-            if (全_类信息[k].构造单词)
+            if (g_classes[k].make_sym)
             {
-                if (全_代码段 > 起始_全_代码段 + 源码缓冲区大小 / 4 - 1024)
-                { printf("代码段缓冲区不足 (类构造器)\n"); exit(-1); }
-                全_类信息[k].构造单词->地址 = (int)(全_代码段 + 1);
+                if (g_code > g_code_base + src_buf_size / 4 - 1024)
+                { printf("code section buffer overflow (class constructor)\n"); exit(-1); }
+                g_classes[k].make_sym->addr = (int)(g_code + 1);
                 i = 0;
-                while (i < 全_类信息[k].方法数)
+                while (i < g_classes[k].method_count)
                 {
-                    *++全_代码段 = 载全;
-                    *++全_代码段 = 全_类信息[k].虚表地址 + i * sizeof(int);
-                    登记地址槽();
-                    *++全_代码段 = 压栈;
-                    *++全_代码段 = 载函;
-                    函数修补点 = malloc(sizeof(struct 函数修补结构));
-                    if (!函数修补点) { printf("内存不足: 虚表修补点\n"); exit(-1); }
-                    函数修补点->地址 = ++全_代码段;
-                    函数修补点->函数标识符 = 全_类信息[k].方法槽[i].函数单词;
-                    函数修补点->行号 = 0;
-                    函数修补点->下个待修补引用点 = 全_函数修补列表;
-                    全_函数修补列表 = 函数修补点;
-                    *函数修补点->地址 = 0;
-                    *++全_代码段 = 存整;
+                    *++g_code = ld_all;
+                    *++g_code = g_classes[k].vtable_addr + i * sizeof(int);
+                    reg_addr_slot();
+                    *++g_code = op_push;
+                    *++g_code = ld_fn;
+                    patch_pt = malloc(sizeof(struct patch_t));
+                    if (!patch_pt) { printf("out of memory: vtable patch point\n"); exit(-1); }
+                    patch_pt->addr = ++g_code;
+                    patch_pt->func_ident = g_classes[k].method_slot[i].func_sym;
+                    patch_pt->line = 0;
+                    patch_pt->next_pending_ref = g_func_patches;
+                    g_func_patches = patch_pt;
+                    *patch_pt->addr = 0;
+                    *++g_code = st_int;
                     ++i;
                 }
-                *++全_代码段 = 入子;
-                *++全_代码段 = 1;
-                *++全_代码段 = 载局;
-                *++全_代码段 = -1;
-                *++全_代码段 = 压栈;
-                *++全_代码段 = 载全;
-                *++全_代码段 = 全_数据类型大小[k];
-                *++全_代码段 = 压栈;
-                *++全_代码段 = MALC;
-                *++全_代码段 = 栈跳;
-                *++全_代码段 = 1;
-                *++全_代码段 = 存整;
-                *++全_代码段 = 载局;
-                *++全_代码段 = -1;
-                *++全_代码段 = 载整;
-                *++全_代码段 = 压栈;
-                *++全_代码段 = 载全;
-                *++全_代码段 = 全_类信息[k].虚表地址;
-                登记地址槽();
-                *++全_代码段 = 存整;
-                *++全_代码段 = 载局;
-                *++全_代码段 = -1;
-                *++全_代码段 = 载整;
-                *++全_代码段 = 出子;
+                *++g_code = enter_sub;
+                *++g_code = 1;
+                *++g_code = ld_local;
+                *++g_code = -1;
+                *++g_code = op_push;
+                *++g_code = ld_all;
+                *++g_code = g_dt_size[k];
+                *++g_code = op_push;
+                *++g_code = MALC;
+                *++g_code = stack_skip;
+                *++g_code = 1;
+                *++g_code = st_int;
+                *++g_code = ld_local;
+                *++g_code = -1;
+                *++g_code = ld_int;
+                *++g_code = op_push;
+                *++g_code = ld_all;
+                *++g_code = g_classes[k].vtable_addr;
+                reg_addr_slot();
+                *++g_code = st_int;
+                *++g_code = ld_local;
+                *++g_code = -1;
+                *++g_code = ld_int;
+                *++g_code = exit_sub;
             }
             ++k;
         }
-    修补标签();
-    全_词元表尾 = 全_词元表;
-    while (全_词元表尾->编码)
+    patch_label();
+    g_sym_tail = g_symtab;
+    while (g_sym_tail->tok_id)
     {
-        if (全_词元表尾->标识类型 == 标识类型_函数 && !全_词元表尾->是否已定义 && 全_词元表尾->地址 == 0)
+        if (g_sym_tail->id_kind == IDT_FUNC && !g_sym_tail->is_defined && g_sym_tail->addr == 0)
         {
-            printf("错误: 函数 '%s' 已声明但未定义\n", 全_词元表尾->字符串);
+            printf("error: function '%s' is declared but not defined\n", g_sym_tail->str);
             exit(-1);
         }
-        全_词元表尾 = 全_词元表尾 + 1;
+        g_sym_tail = g_sym_tail + 1;
     }
 }
 
-/* 纯语法顶层解析: 只建 声明组/函数定义/全局声明 节点, 不碰符号表语义字段。
-   注意: 下一个声明 标签处的取词节奏与旧版逐 token 一致(含函数定义/声明后的双重消费), 不得改动。
-   双重消费吃掉的类型词由 遗留类型 捕获, 在循环顶补回给声明组, 消费序列本身不变 */
-void 解析程序()
+void parse_program()
 {
-    struct 语法树节点结构 *组, *声明, *参数块, *体块, *函数节点, *模板;
-    struct 标识符结构 *当前标识符;
-    int 星数, 参数数量, 遗留类型;
-    遗留类型 = 0;
-    while (全_词元编码)
+    struct node_t *grp, *decl, *param_blk, *body_blk, *func_node, *tmpl;
+    struct sym_t *cur_ident;
+    int star_count, param_count, legacy_type;
+    legacy_type = 0;
+    while (g_tok_code)
     {
-        组 = 创建语法树节点(节点_声明组, "");
-        解析顶层类型(组);
-        if (!组->语法类型 && 遗留类型)
+        grp = node_new(ND_DECL_GROUP, "");
+        parse_toplevel(grp);
+        if (!grp->syn_type && legacy_type)
         {
-            组->语法类型 = 遗留类型;
-            if ((遗留类型 == 词元_struct || 遗留类型 == 词元_结构) && 全_词元编码 == 标识类型_标识符)
+            grp->syn_type = legacy_type;
+            if ((legacy_type == KW_STRUCT || legacy_type == KW_STRUCT_CN) && g_tok_code == IDT_IDENT)
             {
-                组->类型单词 = 全_词元表尾;
-                组->类型名 = 全_词元表尾->字符串;
-                取下个单词();
+                grp->type_sym = g_sym_tail;
+                grp->type_name = g_sym_tail->str;
+                lex_next();
             }
         }
-        添加子节点(全_语法树, 组);
-        if (!组->语法类型 && 全_词元编码 == 标识类型_标识符)
-        { printf("%d: 缺少类型说明符\n", 全_行号); exit(-1); }
-        while (全_词元编码 != ';' && 全_词元编码 != '}')
+        node_add_child(g_ast, grp);
+        if (!grp->syn_type && g_tok_code == IDT_IDENT)
+        { printf("%d: missing a type specifier\n", g_line); exit(-1); }
+        while (g_tok_code != ';' && g_tok_code != '}')
         {
-            星数 = 0;
-            while (全_词元编码 == 标点_星号)
+            star_count = 0;
+            while (g_tok_code == TK_STAR)
             {
-                取下个单词();
-                星数 = 星数 + 1;
+                lex_next();
+                star_count = star_count + 1;
             }
-            if (全_词元编码 == '(')
+            if (g_tok_code == '(')
             {
-                声明 = 创建语法树节点(节点_全局声明, "");
-                声明->语法类型 = 组->语法类型;
-                声明->类型名 = 组->类型名;
-                声明->类型单词 = 组->类型单词;
-                声明->指针层数 = 星数;
-                解析函数指针声明符(声明);
-                添加子节点(组, 声明);
-                if (全_词元编码 == ',') 取下个单词();
-                else if (全_词元编码 != ';' && 全_词元编码 != '}')
-                { printf("%d: 全局声明之间应为逗号\n", 全_行号); exit(-1); }
-                goto 全局声明结束;
+                decl = node_new(ND_GLOBAL_DECL, "");
+                decl->syn_type = grp->syn_type;
+                decl->type_name = grp->type_name;
+                decl->type_sym = grp->type_sym;
+                decl->ptr_depth = star_count;
+                parse_fptr_decl(decl);
+                node_add_child(grp, decl);
+                if (g_tok_code == ',') lex_next();
+                else if (g_tok_code != ';' && g_tok_code != '}')
+                { printf("%d: expected ',' between global declarations\n", g_line); exit(-1); }
+                goto end_global_decl;
             }
-            if (全_词元编码 != 标识类型_标识符)
+            if (g_tok_code != IDT_IDENT)
             {
-                printf("%s第%d行: 错误的全局声明。\n", 全_源文件名称, 全_行号);
+                printf("%s line %d: bad global declaration\n", g_src_name, g_line);
                 exit(-1);
             }
-            当前标识符 = 全_词元表尾;
-            取下个单词();
-            if (全_词元编码 == '(')
+            cur_ident = g_sym_tail;
+            lex_next();
+            if (g_tok_code == '(')
             {
-                参数块 = 解析函数参数_树();
-                参数数量 = 参数块->子节点数量;
-                if (全_词元编码 == ';')
+                param_blk = parse_func_params();
+                param_count = param_blk->child_count;
+                if (g_tok_code == ';')
                 {
-                    声明 = 创建语法树节点(节点_函数声明, 当前标识符->字符串);
-                    声明->单词 = 当前标识符;
-                    声明->指针层数 = 星数;
-                    添加子节点(声明, 参数块);
-                    添加子节点(组, 声明);
-                    取下个单词(); // 跳过 ';'
-                    goto 下一个声明;
-                }else if (全_词元编码 == '{')
+                    decl = node_new(ND_FUNC_DECL, cur_ident->str);
+                    decl->sym = cur_ident;
+                    decl->ptr_depth = star_count;
+                    node_add_child(decl, param_blk);
+                    node_add_child(grp, decl);
+                    lex_next();
+                    goto next_decl;
+                }else if (g_tok_code == '{')
                 {
-                    取下个单词(); // 跳过 '{'
-                    while (是类型词元(全_词元编码))
+                    lex_next();
+                    while (is_type_token(g_tok_code))
                     {
-                        模板 = 创建语法树节点(节点_变量声明, "");
-                        解析类型名_语法(模板);
-                        if ((模板->语法类型 == 词元_struct || 模板->语法类型 == 词元_结构 || 模板->语法类型 == 词元_类 || 模板->语法类型 == 词元_class) && !模板->类型单词)
+                        tmpl = node_new(ND_VAR_DECL, "");
+                        parse_type_name(tmpl);
+                        if ((tmpl->syn_type == KW_STRUCT || tmpl->syn_type == KW_STRUCT_CN || tmpl->syn_type == KW_CLASS_CN || tmpl->syn_type == KW_CLASS) && !tmpl->type_sym)
                         {
-                            printf("%d: 错误的结构体声明 \n", 全_行号);
+                            printf("%d: bad struct declaration\n", g_line);
                             exit(-1);
                         }
-                        while (全_词元编码 != ';')
+                        while (g_tok_code != ';')
                         {
-                            声明 = 创建语法树节点(节点_变量声明, "");
-                            声明->语法类型 = 模板->语法类型;
-                            声明->类型名 = 模板->类型名;
-                            声明->类型单词 = 模板->类型单词;
-                            while (全_词元编码 == 标点_星号)
+                            decl = node_new(ND_VAR_DECL, "");
+                            decl->syn_type = tmpl->syn_type;
+                            decl->type_name = tmpl->type_name;
+                            decl->type_sym = tmpl->type_sym;
+                            while (g_tok_code == TK_STAR)
                             {
-                                取下个单词();
-                                声明->指针层数 = 声明->指针层数 + 1;
+                                lex_next();
+                                decl->ptr_depth = decl->ptr_depth + 1;
                             }
-                            if (全_词元编码 == '(')
+                            if (g_tok_code == '(')
                             {
-                                解析函数指针声明符(声明);
+                                parse_fptr_decl(decl);
                             }else
                             {
-                                if (全_词元编码 != 标识类型_标识符)
+                                if (g_tok_code != IDT_IDENT)
                                 {
-                                    printf("%d: 错误的局部变量声明 \n", 全_行号);
+                                    printf("%d: bad local variable declaration\n", g_line);
                                     exit(-1);
                                 }
-                                声明->单词 = 全_词元表尾;
-                                声明->值 = 全_词元表尾->字符串;
-                                取下个单词();
+                                decl->sym = g_sym_tail;
+                                decl->val = g_sym_tail->str;
+                                lex_next();
                             }
-                            添加子节点(参数块, 声明);
-                            if (全_词元编码 == ',')
-                            取下个单词();
-                            else if (全_词元编码 != ';')
-                            { printf("%d: 局部变量之间应为逗号\n", 全_行号); exit(-1); }
+                            node_add_child(param_blk, decl);
+                            if (g_tok_code == ',')
+                            lex_next();
+                            else if (g_tok_code != ';')
+                            { printf("%d: expected ',' between local variables\n", g_line); exit(-1); }
                         }
-                        取下个单词(); // 跳过 ';'
+                        lex_next();
                     }
-                    体块 = 创建语法树节点(节点_块, "");
-                    while (全_词元编码 != '}')
+                    body_blk = node_new(ND_BLOCK, "");
+                    while (g_tok_code != '}')
                     {
-                        if (!全_词元编码) { printf("%d: 函数体未闭合, 应为 '}'\n", 全_行号); exit(-1); }
-                        添加子节点(体块, 解析语句_树());
+                        if (!g_tok_code) { printf("%d: function body not closed, expected '}'\n", g_line); exit(-1); }
+                        node_add_child(body_blk, parse_stmt());
                     }
-                    函数节点 = 创建语法树节点(节点_函数定义, 当前标识符->字符串);
-                    函数节点->单词 = 当前标识符;
-                    函数节点->指针层数 = 星数;
-                    函数节点->标志 = 参数数量;
-                    添加子节点(函数节点, 参数块);
-                    添加子节点(函数节点, 体块);
-                    添加子节点(组, 函数节点);
-                    取下个单词(); // 跳过 '}'
-                    goto 下一个声明;
+                    func_node = node_new(ND_FUNC_DEF, cur_ident->str);
+                    func_node->sym = cur_ident;
+                    func_node->ptr_depth = star_count;
+                    func_node->flag = param_count;
+                    node_add_child(func_node, param_blk);
+                    node_add_child(func_node, body_blk);
+                    node_add_child(grp, func_node);
+                    lex_next();
+                    goto next_decl;
                 }
-                else { printf("%d: 函数声明后应为 ';' 或函数定义后应为 '{'\n", 全_行号); exit(-1); }
+                else { printf("%d: expected ';' after a declaration, or '{' for a definition\n", g_line); exit(-1); }
             }else
             {
-                声明 = 创建语法树节点(节点_全局声明, 当前标识符->字符串);
-                声明->单词 = 当前标识符;
-                声明->指针层数 = 星数;
-                添加子节点(组, 声明);
-                if (全_词元编码 == ',') 取下个单词();
-                else if (全_词元编码 != ';' && 全_词元编码 != '}')
-                { printf("%d: 全局声明之间应为逗号\n", 全_行号); exit(-1); }
+                decl = node_new(ND_GLOBAL_DECL, cur_ident->str);
+                decl->sym = cur_ident;
+                decl->ptr_depth = star_count;
+                node_add_child(grp, decl);
+                if (g_tok_code == ',') lex_next();
+                else if (g_tok_code != ';' && g_tok_code != '}')
+                { printf("%d: expected ',' between global declarations\n", g_line); exit(-1); }
             }
-            全局声明结束:
+            end_global_decl:
             ;
         }
-        下一个声明:
-        遗留类型 = 0;
-        if (是类型词元(全_词元编码))
+        next_decl:
+        legacy_type = 0;
+        if (is_type_token(g_tok_code))
         {
-            if (全_词元编码 != 词元_struct && 全_词元编码 != 词元_结构 && 全_词元编码 != 词元_类 && 全_词元编码 != 词元_class)
+            if (g_tok_code != KW_STRUCT && g_tok_code != KW_STRUCT_CN && g_tok_code != KW_CLASS_CN && g_tok_code != KW_CLASS)
             {
-                遗留类型 = 全_词元编码;
-                取下个单词();
+                legacy_type = g_tok_code;
+                lex_next();
             }
         }
         else
         {
-            取下个单词();
+            lex_next();
         }
     }
 }
 
-int 运行()
+int run()
 {
-    int 当前指令 , 指令统计 , 累加器 , *基址;
-    指令统计 = 0;
-    基址 = 全_栈顶;
+    int cur_ins , ins_count , acc , *base_addr;
+    ins_count = 0;
+    base_addr = g_stack_top;
     while (1)
     {
-        当前指令 = *全_下条指令++; ++指令统计;
-        if (全_打印指令)
+        cur_ins = *g_next_ins++; ++ins_count;
+        if (g_print_ins)
         {
-            if (当前指令 >= 载局 && 当前指令 <= 跳累)
-            printf("%d> %s", 指令统计,全_操作码[当前指令]);
+            if (cur_ins >= ld_local && cur_ins <= jmp_acc)
+            printf("%d> %s", ins_count,g_opname[cur_ins]);
             else
-            printf("%d> ?%d", 指令统计, 当前指令);
-            if (当前指令 <= 栈跳 || 当前指令 == 载函 || 当前指令 == 跳累)
-            printf(" %d\n", *全_下条指令);
+            printf("%d> ?%d", ins_count, cur_ins);
+            if (cur_ins <= stack_skip || cur_ins == ld_fn || cur_ins == jmp_acc)
+            printf(" %d\n", *g_next_ins);
             else
             printf("\n");
         }
-        switch (当前指令)
+        switch (cur_ins)
         {
-            case 载局: 累加器 = (int)(基址 + *全_下条指令++); break;                         // 加载局部变量地址：   lea rax, [rbp + 偏移量] ：48 8D 45 XX
-            case 载全: case 载函: 累加器 = *全_下条指令++; break;                              // 加载全局地址或立即数/函数地址
-            case 任跳: 全_下条指令 = (int *)*全_下条指令; break;                                // 无条件跳转：        jmp 0xXXXXXXXX          ：相对跳转：E9 XX XX XX XX    或   绝对跳转：FF 20 （jmp [rax]，假设地址在RAX中）
-            case 跳子: *--全_栈顶 = (int)(全_下条指令 + 1); 全_下条指令 = (int *)*全_下条指令; break;    // 跳转到子程序
-            case 跳累:
-                if (!累加器 || (累加器 & 3)) { printf("运行时错误: 非法函数指针 %d\n", 累加器); return -1; }
-                *--全_栈顶 = (int)(全_下条指令 + 1);
-                全_下条指令 = (int *)累加器;
+            case ld_local: acc = (int)(base_addr + *g_next_ins++); break;
+            case ld_all: case ld_fn: acc = *g_next_ins++; break;
+            case jmp: g_next_ins = (int *)*g_next_ins; break;
+            case jmp_sub: *--g_stack_top = (int)(g_next_ins + 1); g_next_ins = (int *)*g_next_ins; break;
+            case jmp_acc:
+                if (!acc || (acc & 3)) { printf("runtime error: illegal function pointer %d\n", acc); return -1; }
+                *--g_stack_top = (int)(g_next_ins + 1);
+                g_next_ins = (int *)acc;
                 break;
-            case 零跳:  全_下条指令 = 累加器 ? 全_下条指令 + 1 : (int *)*全_下条指令; break;          // 零跳转
-            case 非零跳: 全_下条指令 = 累加器 ? (int *)*全_下条指令 : 全_下条指令 + 1; break;          // 非零跳跳转
-            case 入子: *--全_栈顶 = (int)基址; 基址 = 全_栈顶; 全_栈顶 = 全_栈顶 - *全_下条指令++; break;   // 进入子程序
-            case 栈跳: 全_栈顶 = 全_栈顶 + *全_下条指令++; break;                                  // 栈调整
-            case 出子: 全_栈顶 = 基址; 基址 = (int *)*全_栈顶++; 全_下条指令 = (int *)*全_栈顶++; break; // 退出子程序
-            case 载整:  累加器 = *(int *)累加器; break;                                 // 加载int
-            case 载8:  累加器 = *(uint8_t *)累加器; break;                            // 加载uint8_t
-            case 载16:  累加器 = *(uint16_t *)累加器; break;                            // 加载uint16_t
-            case 载32:  累加器 = *(uint32_t *)累加器; break;                            // 加载uint32_t
-            case 载64:  累加器 = *(uint64_t *)累加器; break;                            // 加载uint64_t
-            case 载符:  累加器 = *(char *)累加器; break;                                // 加载char
-            case 存整:  *(int *)*全_栈顶++ = 累加器; break;                                 // 存储 整数
-            case 存8:  *(uint8_t *)*全_栈顶++ = 累加器; break;                            // 存储uint8_t
-            case 存16:  *(uint16_t *)*全_栈顶++ = 累加器; break;                            // 存储uint16_t
-            case 存32:  *(uint32_t *)*全_栈顶++ = 累加器; break;                            // 存储uint32_t
-            case 存64:  *(uint64_t *)*全_栈顶++ = 累加器; break;                            // 存储uint64_t
-            case 存符:  累加器 = *(char *)*全_栈顶++ = 累加器; break;                       // 存储char
-            case 压栈: *--全_栈顶 = 累加器; break;                                         // 压栈
+            case jmp_zero:  g_next_ins = acc ? g_next_ins + 1 : (int *)*g_next_ins; break;
+            case jmp_nz: g_next_ins = acc ? (int *)*g_next_ins : g_next_ins + 1; break;
+            case enter_sub: *--g_stack_top = (int)base_addr; base_addr = g_stack_top; g_stack_top = g_stack_top - *g_next_ins++; break;
+            case stack_skip: g_stack_top = g_stack_top + *g_next_ins++; break;
+            case exit_sub: g_stack_top = base_addr; base_addr = (int *)*g_stack_top++; g_next_ins = (int *)*g_stack_top++; break;
+            case ld_int:  acc = *(int *)acc; break;
+            case ld8:  acc = *(uint8_t *)acc; break;
+            case ld16:  acc = *(uint16_t *)acc; break;
+            case ld32:  acc = *(uint32_t *)acc; break;
+            case ld64:  acc = *(uint64_t *)acc; break;
+            case ld_ch:  acc = *(char *)acc; break;
+            case st_int:  *(int *)*g_stack_top++ = acc; break;
+            case st8:  *(uint8_t *)*g_stack_top++ = acc; break;
+            case st16:  *(uint16_t *)*g_stack_top++ = acc; break;
+            case st32:  *(uint32_t *)*g_stack_top++ = acc; break;
+            case st64:  *(uint64_t *)*g_stack_top++ = acc; break;
+            case st_ch:  acc = *(char *)*g_stack_top++ = acc; break;
+            case op_push: *--g_stack_top = acc; break;
 
-            case 位或:  累加器 = *全_栈顶++ |  累加器; break;  case 异或: 累加器 = *全_栈顶++ ^  累加器; break;
-            case 位与: 累加器 = *全_栈顶++ &  累加器; break;   case 等于:  累加器 = *全_栈顶++ == 累加器; break;
-            case 不等:  累加器 = *全_栈顶++ != 累加器; break;  case 小于:  累加器 = *全_栈顶++ <  累加器; break;
-            case 大于:  累加器 = *全_栈顶++ >  累加器; break;  case 小等:  累加器 = *全_栈顶++ <= 累加器; break;
-            case 大等:  累加器 = *全_栈顶++ >= 累加器; break;  case 左移: 累加器 = *全_栈顶++ << 累加器; break;
-            case 右移: 累加器 = *全_栈顶++ >> 累加器; break;   case 相加: 累加器 = *全_栈顶++ +  累加器; break;
-            case 相减: 累加器 = *全_栈顶++ -  累加器; break;   case 相乘: 累加器 = *全_栈顶++ *  累加器; break;
-            case 相除: if (!累加器) { printf("运行时错误: 除数为零\n"); return -1; } 累加器 = *全_栈顶++ /  累加器; break;
-            case 取模: if (!累加器) { printf("运行时错误: 除数为零\n"); return -1; } 累加器 = *全_栈顶++ %  累加器; break;
+            case op_bor:  acc = *g_stack_top++ |  acc; break;  case op_bxor: acc = *g_stack_top++ ^  acc; break;
+            case op_band: acc = *g_stack_top++ &  acc; break;   case op_eq:  acc = *g_stack_top++ == acc; break;
+            case op_ne:  acc = *g_stack_top++ != acc; break;  case op_lt:  acc = *g_stack_top++ <  acc; break;
+            case op_gt:  acc = *g_stack_top++ >  acc; break;  case op_le:  acc = *g_stack_top++ <= acc; break;
+            case op_ge:  acc = *g_stack_top++ >= acc; break;  case op_shl: acc = *g_stack_top++ << acc; break;
+            case op_shr: acc = *g_stack_top++ >> acc; break;   case op_add: acc = *g_stack_top++ +  acc; break;
+            case op_sub: acc = *g_stack_top++ -  acc; break;   case op_mul: acc = *g_stack_top++ *  acc; break;
+            case op_div: if (!acc) { printf("runtime error: division by zero\n"); return -1; } acc = *g_stack_top++ /  acc; break;
+            case op_mod: if (!acc) { printf("runtime error: division by zero\n"); return -1; } acc = *g_stack_top++ %  acc; break;
 
+            case OPEN: acc = open((char *)g_stack_top[2], g_stack_top[1], *g_stack_top); break;
+            case READ: acc = read(g_stack_top[2], (char *)g_stack_top[1], *g_stack_top); break;
+            case CREA: acc = creat((char *)g_stack_top[1], *g_stack_top); break;
+            case WRIT: acc = write(g_stack_top[2], (char *)g_stack_top[1], *g_stack_top); break;
+            case LSEE: acc = lseek(g_stack_top[2], g_stack_top[1], *g_stack_top); break;
+            case CLOS: acc = close(*g_stack_top); break;
 
-            case OPEN: 累加器 = open((char *)全_栈顶[2], 全_栈顶[1], *全_栈顶); break; //fd = open("hello.txt", 0x002 | 0x320 | 0x0400, 0644); // O_WRONLY | O_CREAT | O_TRUNC
-            case READ: 累加器 = read(全_栈顶[2], (char *)全_栈顶[1], *全_栈顶); break;
-            case CREA: 累加器 = creat((char *)全_栈顶[1], *全_栈顶); break;
-            case WRIT: 累加器 = write(全_栈顶[2], (char *)全_栈顶[1], *全_栈顶); break; //整数 write(整数 fd, 字符 *buf, 整数 count);
-            case LSEE: 累加器 = lseek(全_栈顶[2], 全_栈顶[1], *全_栈顶); break;
-            case CLOS: 累加器 = close(*全_栈顶); break;
-
-            case FOPE: 累加器 = fopen((char *)全_栈顶[1], (char *)*全_栈顶); break;
-            case FWRI: 累加器 = fwrite((char *)全_栈顶[3], 全_栈顶[2], 全_栈顶[1], (struct FILE *)全_栈顶[0]); break;
-            case FREA: 累加器 = fread((char *)全_栈顶[3], 全_栈顶[2], 全_栈顶[1], (struct FILE *)全_栈顶[0]); break;
-            case FCLO: 累加器 = fclose((struct FILE *)*全_栈顶); break;
-            case STRL: 累加器 = strlen((char *)*全_栈顶); break;
-            case PRTF: 全_栈顶备份 = 全_栈顶 + 全_下条指令[1]; 累加器 = printf((char *)全_栈顶备份[-1], 全_栈顶备份[-2], 全_栈顶备份[-3], 全_栈顶备份[-4], 全_栈顶备份[-5], 全_栈顶备份[-6]); break;
-            case MALC: 累加器 = (int)malloc(*全_栈顶); break;
-            case MSET: 累加器 = (int)memset((char *)全_栈顶[2], 全_栈顶[1], *全_栈顶); break;
-            case MCMP: 累加器 = memcmp((char *)全_栈顶[2], (char *)全_栈顶[1], *全_栈顶); break;
-            case REAL: 累加器 = (int)realloc((void *)全_栈顶[1], *全_栈顶); break;
-            case FREE: free((void *)*全_栈顶); 累加器 = 0; break;
-            case MCPY: 累加器 = (int)memcpy((void *)全_栈顶[2], (void *)全_栈顶[1], (int)*全_栈顶); break;
-            case SCPY: 累加器 = (int)strcpy((char *)全_栈顶[1], (char *)*全_栈顶); break;  // strcpy(dest, src)
-            case SNCP: 累加器 = (int)strncpy((char *)全_栈顶[2], (char *)全_栈顶[1], (int)*全_栈顶);break; // strncpy(dest, src, n)
-            case SCMP: 累加器 = strcmp((char *)全_栈顶[1], (char *)*全_栈顶); break;     // strcmp(s1, s2)
-            case SNCM: 累加器 = strncmp((char *)全_栈顶[2], (char *)全_栈顶[1], (int)*全_栈顶); break;
-            case SCAT: 累加器 = (int)strcat((char *)全_栈顶[1], (char *)*全_栈顶); break;
-            case SRCH: 累加器 = (int)strrchr((char *)全_栈顶[1], *全_栈顶); break;
-            case SCHR: 累加器 = (int)strchr((char *)全_栈顶[1], *全_栈顶); break;
-            case SDUP: 累加器 = (int)strdup((char *)*全_栈顶); break;  // 添加 strdup 支持
-            case GETK: 累加器 = _getch(); break;
-            case HBIT: 累加器 = _kbhit(); break;
-            case CLRS: 累加器 = system((char *)*全_栈顶); break;
-            case EXIT:  if (全_打印指令)printf("退出(%d) 指令统计 = %d\n", *全_栈顶, 指令统计); return *全_栈顶;
+            case FOPE: acc = fopen((char *)g_stack_top[1], (char *)*g_stack_top); break;
+            case FWRI: acc = fwrite((char *)g_stack_top[3], g_stack_top[2], g_stack_top[1], (struct FILE *)g_stack_top[0]); break;
+            case FREA: acc = fread((char *)g_stack_top[3], g_stack_top[2], g_stack_top[1], (struct FILE *)g_stack_top[0]); break;
+            case FCLO: acc = fclose((struct FILE *)*g_stack_top); break;
+            case STRL: acc = strlen((char *)*g_stack_top); break;
+            case PRTF: g_stack_top_bak = g_stack_top + g_next_ins[1]; acc = printf((char *)g_stack_top_bak[-1], g_stack_top_bak[-2], g_stack_top_bak[-3], g_stack_top_bak[-4], g_stack_top_bak[-5], g_stack_top_bak[-6]); break;
+            case MALC: acc = (int)malloc(*g_stack_top); break;
+            case MSET: acc = (int)memset((char *)g_stack_top[2], g_stack_top[1], *g_stack_top); break;
+            case MCMP: acc = memcmp((char *)g_stack_top[2], (char *)g_stack_top[1], *g_stack_top); break;
+            case REAL: acc = (int)realloc((void *)g_stack_top[1], *g_stack_top); break;
+            case FREE: free((void *)*g_stack_top); acc = 0; break;
+            case MCPY: acc = (int)memcpy((void *)g_stack_top[2], (void *)g_stack_top[1], (int)*g_stack_top); break;
+            case SCPY: acc = (int)strcpy((char *)g_stack_top[1], (char *)*g_stack_top); break;
+            case SNCP: acc = (int)strncpy((char *)g_stack_top[2], (char *)g_stack_top[1], (int)*g_stack_top);break;
+            case SCMP: acc = strcmp((char *)g_stack_top[1], (char *)*g_stack_top); break;
+            case SNCM: acc = strncmp((char *)g_stack_top[2], (char *)g_stack_top[1], (int)*g_stack_top); break;
+            case SCAT: acc = (int)strcat((char *)g_stack_top[1], (char *)*g_stack_top); break;
+            case SRCH: acc = (int)strrchr((char *)g_stack_top[1], *g_stack_top); break;
+            case SCHR: acc = (int)strchr((char *)g_stack_top[1], *g_stack_top); break;
+            case SDUP: acc = (int)strdup((char *)*g_stack_top); break;
+            case EXIT:  if (g_print_ins)printf("exit(%d) instruction count = %d\n", *g_stack_top, ins_count); return *g_stack_top;
+            case GETK: acc = _getch(); break;
+            case HBIT: acc = _kbhit(); break;
+            case CLRS: acc = system((char *)*g_stack_top); break;
             default:
-            printf("未知指令 = %d! 指令统计 = %d\n", 当前指令, 指令统计);
+            printf("unknown instruction = %d! instruction count = %d\n", cur_ins, ins_count);
             return -1;
         }
     }
     return 0;
 }
-///////////////////////////////////////////////////////////////连接器-开始
-void 链接_写1字节(int b)
+
+void lk_w8(int b)
 {
-    if(链接_机器码长度 >= 链接_机器码容量)
+    if(lk_mcode_len >= lk_mcode_cap)
     {
-        链接_机器码容量 = 链接_机器码容量 * 2;
-        链接_机器码 = realloc(链接_机器码, 链接_机器码容量);
-        if (!链接_机器码) { printf("链接器: 机器码缓冲扩容失败\n"); exit(-1); }
+        lk_mcode_cap = lk_mcode_cap * 2;
+        lk_mcode = realloc(lk_mcode, lk_mcode_cap);
+        if (!lk_mcode) { printf("linker: failed to grow the machine code buffer\n"); exit(-1); }
     }
-    链接_机器码[链接_机器码长度++] = (uint8_t)b;
+    lk_mcode[lk_mcode_len++] = (uint8_t)b;
 }
 
-void 链接_写4字节(int v)
+void lk_w4(int v)
 {
-    链接_写1字节(v);
-    链接_写1字节(v >> 8);
-    链接_写1字节(v >> 16);
-    链接_写1字节(v >> 24);
+    lk_w8(v);
+    lk_w8(v >> 8);
+    lk_w8(v >> 16);
+    lk_w8(v >> 24);
 }
-void 链接_写16(uint8_t *p, int o, int v)
+void lk_w16(uint8_t *p, int o, int v)
 {
     p[o] = v;
     p[o + 1] = v >> 8;
 }
-void 链接_写32(uint8_t *p, int o, uint32_t v)
+void lk_w32(uint8_t *p, int o, uint32_t v)
 {
     p[o] = v;
     p[o + 1] = v >> 8;
     p[o + 2] = v >> 16;
     p[o + 3] = v >> 24;
 }
-void 链接_修补(int 类型, int 目标)
+void lk_patch(int type, int target)
 {
-    struct 链接器修补项结构 *项;
-    项 = malloc(sizeof(struct 链接器修补项结构));
-    if (!项) { printf("链接器: 内存不足(修补项)\n"); exit(-1); }
-    项->位置 = 链接_机器码长度; 项->类型 = 类型;
-    项->目标 = 目标;
-    项->下一个 = 链接_修补列表;
-    链接_修补列表 = 项;
-    链接_写4字节(0); /* 占位, 布局后回填 */
+    struct lk_patch_item_t *item;
+    item = malloc(sizeof(struct lk_patch_item_t));
+    if (!item) { printf("linker: out of memory (patch item)\n"); exit(-1); }
+    item->pos = lk_mcode_len; item->type = type;
+    item->target = target;
+    item->next = lk_patch_list;
+    lk_patch_list = item;
+    lk_w4(0);
 }
-void 链接_重定位记录(int rva)
+void lk_reloc_rec(int rva)
 {
-    if (链接_重定位数 >= 链接_重定位容)
+    if (lk_reloc_count >= lk_reloc_cap)
     {
-        链接_重定位容 = 链接_重定位容 ? 链接_重定位容 * 2 : 256;
-        链接_重定位 = realloc(链接_重定位, 链接_重定位容 * sizeof(int));
-        if (!链接_重定位) { printf("链接器: 重定位表扩容失败\n"); exit(-1); }
+        lk_reloc_cap = lk_reloc_cap ? lk_reloc_cap * 2 : 256;
+        lk_reloc = realloc(lk_reloc, lk_reloc_cap * sizeof(int));
+        if (!lk_reloc) { printf("linker: failed to grow the relocation table\n"); exit(-1); }
     }
-    链接_重定位[链接_重定位数++] = rva;
+    lk_reloc[lk_reloc_count++] = rva;
 }
 
-char *链接_导入名(int 序)
+char *lk_imp_name(int seq)
 {
-    if (序 < 链接_系统函数数)
-    return 链接_系统函数名[序];
-    if (序 == 链接_getmainargs)
+    if (seq < lk_sys_count)
+    return lk_sys_name[seq];
+    if (seq == lk_getmainargs)
     return "__getmainargs";
     return "__set_app_type";
 }
-void 链接_调用IAT(int 序)
+void lk_call_iat(int seq)
 {
-    链接_导入使用[序] = 1;
-    链接_写1字节(0xFF); 链接_写1字节(0x15); /* call [IAT] */
-    链接_修补(链接_修补_IAT, 序);
+    lk_imp_use[seq] = 1;
+    lk_w8(0xFF); lk_w8(0x15);
+    lk_patch(lk_patch_iat, seq);
 }
-/* 语义发射层: 每个助记符的机器码只在此定义一次 */
-void 链接_压立即数(int 值)
+
+void lk_push_imm(int val)
 {
-    链接_写1字节(0x6A);
-    链接_写1字节(值);
-}                 /* push imm8 */
-void 链接_压寄存器(int 寄)
+    lk_w8(0x6A);
+    lk_w8(val);
+}
+void lk_push_reg(int reg)
 {
-    链接_写1字节(0x50 + 寄);
-}                              /* push reg */
-void 链接_寄存器传送(int 目标, int 源)
+    lk_w8(0x50 + reg);
+}
+void lk_reg_move(int target, int src)
 {
-    链接_写1字节(0x89);
-    链接_写1字节(0xC0 | (源 << 3) | 目标);
-} /* mov 目标,源 */
-void 链接_与立即数(int 寄, int 值)
+    lk_w8(0x89);
+    lk_w8(0xC0 | (src << 3) | target);
+}
+void lk_and_imm(int reg, int val)
 {
-    链接_写1字节(0x83);
-    链接_写1字节(0xE0 + 寄);
-    链接_写1字节(值);
-} /* and 寄,imm8 */
-void 链接_调整栈(int 字节数)                                                      /* add/sub esp,imm8, |字节数|<=127 */
+    lk_w8(0x83);
+    lk_w8(0xE0 + reg);
+    lk_w8(val);
+}
+void lk_adj_sp(int nbytes)
 {
-    if (字节数 < -127 || 字节数 > 127) { printf("链接器: 栈调整 %d 超出 imm8 范围\n", 字节数); exit(-1); }
-    链接_写1字节(0x83);
-    if (字节数 >= 0)
+    if (nbytes < -127 || nbytes > 127) { printf("linker: stack adjustment %d exceeds the imm8 range\n", nbytes); exit(-1); }
+    lk_w8(0x83);
+    if (nbytes >= 0)
     {
-        链接_写1字节(0xC4);
-        链接_写1字节(字节数);
+        lk_w8(0xC4);
+        lk_w8(nbytes);
     }else
     {
-        链接_写1字节(0xEC);
-        链接_写1字节(-字节数);
+        lk_w8(0xEC);
+        lk_w8(-nbytes);
     }
 }
-/* [esp+偏移] 寻址: 偏移为0时用 mod=00 短编码(无位移字节), 与既有产物逐字节一致 */
-void 链接_栈槽传送(int 操作码, int 寄, int 偏移)
+
+void lk_slot_move(int opcode, int reg, int offset)
 {
-    if (偏移 < 0 || 偏移 > 127) { printf("链接器: 栈槽偏移 %d 超出 imm8 范围\n", 偏移); exit(-1); }
-    链接_写1字节(操作码);
-    if (偏移 == 0)
+    if (offset < 0 || offset > 127) { printf("linker: stack slot offset %d exceeds the imm8 range\n", offset); exit(-1); }
+    lk_w8(opcode);
+    if (offset == 0)
     {
-        链接_写1字节(0x04 | (寄 << 3));
-        链接_写1字节(0x24);
+        lk_w8(0x04 | (reg << 3));
+        lk_w8(0x24);
     }else
     {
-        链接_写1字节(0x44 | (寄 << 3));
-        链接_写1字节(0x24);
-        链接_写1字节(偏移);
+        lk_w8(0x44 | (reg << 3));
+        lk_w8(0x24);
+        lk_w8(offset);
     }
 }
-void 链接_载栈(int 寄, int 偏移)
+void lk_load_sp(int reg, int offset)
 {
-    链接_栈槽传送(0x8B, 寄, 偏移);
-}                    /* mov 寄,[esp+偏移] */
-void 链接_取栈址(int 寄, int 偏移)
-{
-    链接_栈槽传送(0x8D, 寄, 偏移);
+    lk_slot_move(0x8B, reg, offset);
 }
-/* 交换栈上两个4字节槽 (用于反转参数顺序) */
-void 链接_交换栈槽(int a, int b)
+void lk_get_sp(int reg, int offset)
 {
-    链接_写1字节(0x8B); 链接_写1字节(0x44); 链接_写1字节(0x24); 链接_写1字节(a); /* mov eax,[esp+a] */
-    链接_写1字节(0x8B); 链接_写1字节(0x54); 链接_写1字节(0x24); 链接_写1字节(b); /* mov edx,[esp+b] */
-    链接_写1字节(0x89); 链接_写1字节(0x54); 链接_写1字节(0x24); 链接_写1字节(a); /* mov [esp+a],edx */
-    链接_写1字节(0x89); 链接_写1字节(0x44); 链接_写1字节(0x24); 链接_写1字节(b); /* mov [esp+b],eax */
+    lk_slot_move(0x8D, reg, offset);
 }
-/* VM约定第一个参数在栈最深处, cdecl约定第一个参数在栈顶, 调用C库前反转 */
-void 链接_系统调用(int 序, int 参数个数)
+
+void lk_swap_slots(int a, int b)
 {
-    int k, 偏移;
-    if (参数个数 > 6)
+    lk_w8(0x8B); lk_w8(0x44); lk_w8(0x24); lk_w8(a);
+    lk_w8(0x8B); lk_w8(0x54); lk_w8(0x24); lk_w8(b);
+    lk_w8(0x89); lk_w8(0x54); lk_w8(0x24); lk_w8(a);
+    lk_w8(0x89); lk_w8(0x44); lk_w8(0x24); lk_w8(b);
+}
+
+void lk_syscall(int seq, int argc)
+{
+    int k, offset;
+    if (argc > 6)
     {
-        偏移 = (参数个数 - 1) * 4;
-        链接_写1字节(0x8B); 链接_写1字节(0xF4);                         /* mov esi,esp */
-        if (偏移 <= 127) { 链接_写1字节(0x8D); 链接_写1字节(0x7C); 链接_写1字节(0x24); 链接_写1字节(偏移); }
-        else { 链接_写1字节(0x8D); 链接_写1字节(0xBC); 链接_写1字节(0x24); 链接_写4字节(偏移); } /* lea edi,[esp+偏移] */
-        链接_写1字节(0x39); 链接_写1字节(0xFE);                         /* cmp esi,edi */
-        链接_写1字节(0x73); 链接_写1字节(0x10);                         /* jae 完成 */
-        链接_写1字节(0x8B); 链接_写1字节(0x06);                         /* mov eax,[esi] */
-        链接_写1字节(0x8B); 链接_写1字节(0x17);                         /* mov edx,[edi] */
-        链接_写1字节(0x89); 链接_写1字节(0x16);                         /* mov [esi],edx */
-        链接_写1字节(0x89); 链接_写1字节(0x07);                         /* mov [edi],eax */
-        链接_写1字节(0x83); 链接_写1字节(0xC6); 链接_写1字节(0x04);         /* add esi,4 */
-        链接_写1字节(0x83); 链接_写1字节(0xEF); 链接_写1字节(0x04);         /* sub edi,4 */
-        链接_写1字节(0xEB); 链接_写1字节(0xEC);                         /* jmp 循环 */
+        offset = (argc - 1) * 4;
+        lk_w8(0x8B); lk_w8(0xF4);
+        if (offset <= 127) { lk_w8(0x8D); lk_w8(0x7C); lk_w8(0x24); lk_w8(offset); }
+        else { lk_w8(0x8D); lk_w8(0xBC); lk_w8(0x24); lk_w4(offset); }
+        lk_w8(0x39); lk_w8(0xFE);
+        lk_w8(0x73); lk_w8(0x10);
+        lk_w8(0x8B); lk_w8(0x06);
+        lk_w8(0x8B); lk_w8(0x17);
+        lk_w8(0x89); lk_w8(0x16);
+        lk_w8(0x89); lk_w8(0x07);
+        lk_w8(0x83); lk_w8(0xC6); lk_w8(0x04);
+        lk_w8(0x83); lk_w8(0xEF); lk_w8(0x04);
+        lk_w8(0xEB); lk_w8(0xEC);
     }else
     {
         k = 0;
-        while ( k < 参数个数 / 2){链接_交换栈槽(k * 4, (参数个数 - 1 - k) * 4);k++;}
+        while ( k < argc / 2){lk_swap_slots(k * 4, (argc - 1 - k) * 4);k++;}
     }
-    /* 动态16字节栈对齐: ebx保存原esp→对齐→拷贝参数→call→mov esp,ebx恢复 */
-    if (参数个数 == 0)
+
+    if (argc == 0)
     {
-        链接_写1字节(0x89); 链接_写1字节(0xE2);                         /* mov edx,esp */
-        链接_写1字节(0x89); 链接_写1字节(0xD3);                         /* mov ebx,edx */
-        链接_写1字节(0x83); 链接_写1字节(0xE4); 链接_写1字节(0xF0);         /* and esp,-16 */
-        链接_调用IAT(序);
-        链接_写1字节(0x89); 链接_写1字节(0xDC);                         /* mov esp,ebx */
+        lk_w8(0x89); lk_w8(0xE2);
+        lk_w8(0x89); lk_w8(0xD3);
+        lk_w8(0x83); lk_w8(0xE4); lk_w8(0xF0);
+        lk_call_iat(seq);
+        lk_w8(0x89); lk_w8(0xDC);
     }
     else
     {
-        偏移 = 参数个数 * 4;
-        链接_写1字节(0x89); 链接_写1字节(0xE2);                         /* mov edx,esp (E) */
-        链接_写1字节(0x89); 链接_写1字节(0xD3);                         /* mov ebx,edx */
-        if (偏移 <= 127) { 链接_写1字节(0x8D); 链接_写1字节(0x42); 链接_写1字节(-偏移 & 0xFF); }
-        else { 链接_写1字节(0x8D); 链接_写1字节(0x82); 链接_写4字节(-偏移); } /* lea eax,[edx-偏移] */
-        链接_写1字节(0x83); 链接_写1字节(0xE0); 链接_写1字节(0xF0);         /* and eax,-16 (A) */
-        链接_写1字节(0x31); 链接_写1字节(0xC9);                         /* xor ecx,ecx */
-        链接_写1字节(0x8B); 链接_写1字节(0x34); 链接_写1字节(0x8A);         /* loop: mov esi,[edx+ecx*4] */
-        链接_写1字节(0x89); 链接_写1字节(0x34); 链接_写1字节(0x88);         /* mov [eax+ecx*4],esi */
-        链接_写1字节(0x41);                                         /* inc ecx */
-        链接_写1字节(0x83); 链接_写1字节(0xF9); 链接_写1字节(参数个数);       /* cmp ecx,N */
-        链接_写1字节(0x7C); 链接_写1字节(0xF4);                         /* jl loop (-12) */
-        链接_写1字节(0x89); 链接_写1字节(0xC4);                         /* mov esp,eax */
-        链接_调用IAT(序);
-        链接_写1字节(0x89); 链接_写1字节(0xDC);                         /* mov esp,ebx */
+        offset = argc * 4;
+        lk_w8(0x89); lk_w8(0xE2);
+        lk_w8(0x89); lk_w8(0xD3);
+        if (offset <= 127) { lk_w8(0x8D); lk_w8(0x42); lk_w8(-offset & 0xFF); }
+        else { lk_w8(0x8D); lk_w8(0x82); lk_w4(-offset); }
+        lk_w8(0x83); lk_w8(0xE0); lk_w8(0xF0);
+        lk_w8(0x31); lk_w8(0xC9);
+        lk_w8(0x8B); lk_w8(0x34); lk_w8(0x8A);
+        lk_w8(0x89); lk_w8(0x34); lk_w8(0x88);
+        lk_w8(0x41);
+        lk_w8(0x83); lk_w8(0xF9); lk_w8(argc);
+        lk_w8(0x7C); lk_w8(0xF4);
+        lk_w8(0x89); lk_w8(0xC4);
+        lk_call_iat(seq);
+        lk_w8(0x89); lk_w8(0xDC);
     }
 }
-/* crt0 启动代码: __getmainargs 取 argc/argv → 调用 main/开始 → exit */
-void 链接_启动代码(int 开始函数)
+
+void lk_startup(int start_func)
 {
-    /* 强制栈16字节对齐, 再建立 mod16=8 基准, 保证各CRT调用点16字节对齐 */
-    链接_与立即数(ESP, -16);                                         /* and esp,-16 */
-    链接_调整栈(-8);                                                 /* sub esp,8   */
-    /* __set_app_type(1): 垫4字节+push1凑16, 使调用点对齐; 通知CRT这是控制台程序 */
-    链接_调整栈(-4);
-    链接_压立即数(1);
-    链接_调用IAT(链接_set_app_type);
-    链接_调整栈(8);
-    /* __getmainargs(&argc,&argv,&env,0,&startupinfo) */
-    链接_压立即数(0);                                                /* push 0 (第5参占位, 下面用eax覆盖为si) */
-    链接_寄存器传送(EAX, ESP);                                       /* mov eax,esp (si) */
-    链接_调整栈(-16);                                                /* argc/argv/env 临时区 */
-    链接_取栈址(ECX, 8);                                             /* lea ecx,[esp+8] (env) */
-    链接_取栈址(EDX, 4);                                             /* lea edx,[esp+4] (argv) */
-    链接_取栈址(EBX, 0);                                             /* lea ebx,[esp]   (argc) */
-    链接_压寄存器(EAX);                                              /* push eax (si) */
-    链接_压立即数(0);                                                /* push 0 (do_wildcard) */
-    链接_压寄存器(ECX);                                              /* push ecx (env) */
-    链接_压寄存器(EDX);                                              /* push edx (argv) */
-    链接_压寄存器(EBX);                                              /* push ebx (argc) */
-    链接_调用IAT(链接_getmainargs);                                  /* call [__getmainargs] */
-    链接_调整栈(20);                                                 /* add esp,20 */
-    链接_载栈(EAX, 0);                                               /* mov eax,[esp] (argc) */
-    链接_载栈(EDX, 4);                                               /* mov edx,[esp+4] (argv) */
-    链接_调整栈(16);                                                 /* 回收argc/argv/env/si临时区 */
-    链接_压寄存器(EAX);                                              /* push eax (argc, 第一个参数最深) */
-    链接_压寄存器(EDX);                                              /* push edx (argv) */
-    链接_写1字节(0xE8); 链接_修补(链接_修补_相对, 开始函数);              /* call main */
-    链接_调整栈(8);
-    链接_压寄存器(EAX);                                              /* push eax (退出码) */
-    链接_调用IAT(EXIT - OPEN);                                       /* call [exit] */
+
+    lk_and_imm(ESP, -16);
+    lk_adj_sp(-8);
+
+    lk_adj_sp(-4);
+    lk_push_imm(1);
+    lk_call_iat(lk_set_app_type);
+    lk_adj_sp(8);
+
+    lk_push_imm(0);
+    lk_reg_move(EAX, ESP);
+    lk_adj_sp(-16);
+    lk_get_sp(ECX, 8);
+    lk_get_sp(EDX, 4);
+    lk_get_sp(EBX, 0);
+    lk_push_reg(EAX);
+    lk_push_imm(0);
+    lk_push_reg(ECX);
+    lk_push_reg(EDX);
+    lk_push_reg(EBX);
+    lk_call_iat(lk_getmainargs);
+    lk_adj_sp(20);
+    lk_load_sp(EAX, 0);
+    lk_load_sp(EDX, 4);
+    lk_adj_sp(16);
+    lk_push_reg(EAX);
+    lk_push_reg(EDX);
+    lk_w8(0xE8); lk_patch(lk_patch_rel, start_func);
+    lk_adj_sp(8);
+    lk_push_reg(EAX);
+    lk_call_iat(EXIT - OPEN);
 }
 
-void 链接_比较(int setcc)
+void lk_cmp(int setcc)
 {
-    链接_写1字节(0x59);                                             /* pop ecx */
-    链接_写1字节(0x39); 链接_写1字节(0xC1);                             /* cmp ecx,eax */
-    链接_写1字节(0x0F); 链接_写1字节(setcc); 链接_写1字节(0xC0);           /* setcc al */
-    链接_写1字节(0x0F); 链接_写1字节(0xB6); 链接_写1字节(0xC0);           /* movzx eax,al */
+    lk_w8(0x59);
+    lk_w8(0x39); lk_w8(0xC1);
+    lk_w8(0x0F); lk_w8(setcc); lk_w8(0xC0);
+    lk_w8(0x0F); lk_w8(0xB6); lk_w8(0xC0);
 }
-void 链接_除法(int 取余)
+void lk_div(int op_rem)
 {
-    链接_写1字节(0x59);                                             /* pop ecx (左操作数=被除数) */
-    链接_写1字节(0x91);                                             /* xchg eax,ecx: eax=被除数, ecx=除数(右操作数) */
-    链接_写1字节(0x99);                                             /* cdq: edx:eax=被除数符号扩展; 除数在ecx不被破坏 */
-    链接_写1字节(0xF7); 链接_写1字节(0xF9);                           /* idiv ecx */
-    if (取余) { 链接_写1字节(0x89); 链接_写1字节(0xD0); }               /* mov eax,edx (余数) */
+    lk_w8(0x59);
+    lk_w8(0x91);
+    lk_w8(0x99);
+    lk_w8(0xF7); lk_w8(0xF9);
+    if (op_rem) { lk_w8(0x89); lk_w8(0xD0); }
 }
-/* 第一遍: 逐条翻译字节码, 建立 VM槽号→机器码偏移 映射, 登记所有修补点 */
-void 链接_翻译代码(struct 目标模块结构 *模块)
+
+void lk_translate(struct target_mod_t *mod)
 {
-    int i, 操作码, 参数, 总槽, 参数个数;
-    int *代码;
-    代码 = 模块->代码;
-    总槽 = 模块->代码槽数;
-    链接_映射 = malloc(总槽 * sizeof(int));
-    if (!链接_映射) { printf("链接器: 内存不足(槽映射表)\n"); exit(-1); }
+    int i, opcode, param, total_slots, argc;
+    int *code;
+    code = mod->code;
+    total_slots = mod->code_slots;
+    lk_map = malloc(total_slots * sizeof(int));
+    if (!lk_map) { printf("linker: out of memory (slot map)\n"); exit(-1); }
 
     i = 1;
-    while ( i < 总槽)
+    while ( i < total_slots)
     {
-        链接_映射[i] = 链接_机器码长度;
-        操作码 = 代码[i];
-        参数 = (i + 1 < 总槽) ? 代码[i + 1] : 0;
-        switch (操作码)
+        lk_map[i] = lk_mcode_len;
+        opcode = code[i];
+        param = (i + 1 < total_slots) ? code[i + 1] : 0;
+        switch (opcode)
         {
-            case 载局: /* lea eax,[ebp+参数*4] */
-                链接_写1字节(0x8D); 链接_写1字节(0x85); 链接_写4字节(参数 * 4); ++i; break;
-            case 载全: /* mov eax,imm32 (规范化后 载全 只承载立即数) */
-                链接_写1字节(0xB8); 链接_写4字节(参数); ++i; break;
-            case 载址: /* mov eax,数据段地址 (偏移→RVA 由重定位回填) */
-                链接_写1字节(0xB8); 链接_修补(链接_修补_数据, 参数); ++i; break;
-            case 载函: /* mov eax,函数入口VA (槽号→代码偏移 由修补_代码回填) */
-                链接_写1字节(0xB8); 链接_修补(链接_修补_代码, 参数); ++i; break;
-            case 任跳: 链接_写1字节(0xE9); 链接_修补(链接_修补_相对, 参数); ++i; break;
-            case 跳子: 链接_写1字节(0xE8); 链接_修补(链接_修补_相对, 参数); ++i; break;
-            case 跳累: /* push 返回地址VA; jmp eax (eax=函数入口VA) */
-                链接_写1字节(0x68); 链接_修补(链接_修补_代码, i + 2);
-                链接_写1字节(0xFF); 链接_写1字节(0xE0);
+            case ld_local:
+                lk_w8(0x8D); lk_w8(0x85); lk_w4(param * 4); ++i; break;
+            case ld_all:
+                lk_w8(0xB8); lk_w4(param); ++i; break;
+            case ld_addr:
+                lk_w8(0xB8); lk_patch(lk_patch_data, param); ++i; break;
+            case ld_fn:
+                lk_w8(0xB8); lk_patch(lk_patch_code, param); ++i; break;
+            case jmp: lk_w8(0xE9); lk_patch(lk_patch_rel, param); ++i; break;
+            case jmp_sub: lk_w8(0xE8); lk_patch(lk_patch_rel, param); ++i; break;
+            case jmp_acc:
+                lk_w8(0x68); lk_patch(lk_patch_code, i + 2);
+                lk_w8(0xFF); lk_w8(0xE0);
                 ++i; break;
-            case 零跳: 链接_写1字节(0x85); 链接_写1字节(0xC0); 链接_写1字节(0x0F); 链接_写1字节(0x84);
-            链接_修补(链接_修补_相对, 参数); ++i; break;
-            case 非零跳: 链接_写1字节(0x85); 链接_写1字节(0xC0); 链接_写1字节(0x0F); 链接_写1字节(0x85);
-            链接_修补(链接_修补_相对, 参数); ++i; break;
+            case jmp_zero: lk_w8(0x85); lk_w8(0xC0); lk_w8(0x0F); lk_w8(0x84);
+            lk_patch(lk_patch_rel, param); ++i; break;
+            case jmp_nz: lk_w8(0x85); lk_w8(0xC0); lk_w8(0x0F); lk_w8(0x85);
+            lk_patch(lk_patch_rel, param); ++i; break;
 
-            case 入子: /* push ebp; mov ebp,esp; sub esp,参数*4; and esp,-16 */
-            链接_写1字节(0x55); 链接_写1字节(0x89); 链接_写1字节(0xE5);
-            链接_写1字节(0x81); 链接_写1字节(0xEC); 链接_写4字节(参数 * 4);
-            链接_写1字节(0x83); 链接_写1字节(0xE4); 链接_写1字节(0xF0);   /* and esp,-16 */
+            case enter_sub:
+            lk_w8(0x55); lk_w8(0x89); lk_w8(0xE5);
+            lk_w8(0x81); lk_w8(0xEC); lk_w4(param * 4);
+            lk_w8(0x83); lk_w8(0xE4); lk_w8(0xF0);
             ++i; break;
-            case 栈跳: 链接_写1字节(0x81); 链接_写1字节(0xC4); 链接_写4字节(参数 * 4); ++i; break;
-            case 出子: 链接_写1字节(0x89); 链接_写1字节(0xEC); 链接_写1字节(0x5D); 链接_写1字节(0xC3); break; /* mov esp,ebp; pop ebp; ret */
-            case 载整: case 载32: case 载64: 链接_写1字节(0x8B); 链接_写1字节(0x00); break; /* mov eax,[eax] */
-            case 载8:  链接_写1字节(0x0F); 链接_写1字节(0xB6); 链接_写1字节(0x00); break; /* movzx eax,byte[eax] */
-            case 载16: 链接_写1字节(0x0F); 链接_写1字节(0xB7); 链接_写1字节(0x00); break; /* movzx eax,word[eax] */
-            case 载符: 链接_写1字节(0x0F); 链接_写1字节(0xBE); 链接_写1字节(0x00); break; /* movsx eax,byte[eax] */
-            case 存整: case 存32: 链接_写1字节(0x59); 链接_写1字节(0x89); 链接_写1字节(0x01); break; /* pop ecx; mov [ecx],eax */
-            case 存64: /* 符号扩展后写8字节, 与VM语义一致 */
-            链接_写1字节(0x59); 链接_写1字节(0x89); 链接_写1字节(0x01);
-            链接_写1字节(0x89); 链接_写1字节(0xC2); 链接_写1字节(0xC1); 链接_写1字节(0xFA); 链接_写1字节(0x1F);
-            链接_写1字节(0x89); 链接_写1字节(0x51); 链接_写1字节(0x04); break;
-            case 存8:  链接_写1字节(0x59); 链接_写1字节(0x88); 链接_写1字节(0x01); break; /* pop ecx; mov [ecx],al */
-            case 存16: 链接_写1字节(0x59); 链接_写1字节(0x66); 链接_写1字节(0x89); 链接_写1字节(0x01); break;
-            case 存符: 链接_写1字节(0x59); 链接_写1字节(0x88); 链接_写1字节(0x01);
-            链接_写1字节(0x0F); 链接_写1字节(0xBE); 链接_写1字节(0xC0); break; /* movsx eax,al */
-            case 压栈: 链接_写1字节(0x50); break; /* push eax */
-            case 位或: 链接_写1字节(0x59); 链接_写1字节(0x09); 链接_写1字节(0xC8); break;
-            case 异或: 链接_写1字节(0x59); 链接_写1字节(0x31); 链接_写1字节(0xC8); break;
-            case 位与: 链接_写1字节(0x59); 链接_写1字节(0x21); 链接_写1字节(0xC8); break;
-            case 等于: 链接_比较(0x94); break;
-            case 不等: 链接_比较(0x95); break;
-            case 小于: 链接_比较(0x9C); break;
-            case 大于: 链接_比较(0x9F); break;
-            case 小等: 链接_比较(0x9E); break;
-            case 大等: 链接_比较(0x9D); break;
-            case 左移: 链接_写1字节(0x59); 链接_写1字节(0x91); 链接_写1字节(0xD3); 链接_写1字节(0xE0); break; /* pop ecx; xchg eax,ecx; shl eax,cl */
-            case 右移: 链接_写1字节(0x59); 链接_写1字节(0x91); 链接_写1字节(0xD3); 链接_写1字节(0xF8); break; /* sar eax,cl */
-            case 相加: 链接_写1字节(0x59); 链接_写1字节(0x01); 链接_写1字节(0xC8); break;
-            case 相减: 链接_写1字节(0x59); 链接_写1字节(0x29); 链接_写1字节(0xC1); 链接_写1字节(0x89); 链接_写1字节(0xC8); break;
-            case 相乘: 链接_写1字节(0x59); 链接_写1字节(0x0F); 链接_写1字节(0xAF); 链接_写1字节(0xC1); break;
-            case 相除: 链接_除法(0); break;
-            case 取模: 链接_除法(1); break;
+            case stack_skip: lk_w8(0x81); lk_w8(0xC4); lk_w4(param * 4); ++i; break;
+            case exit_sub: lk_w8(0x89); lk_w8(0xEC); lk_w8(0x5D); lk_w8(0xC3); break;
+            case ld_int: case ld32: case ld64: lk_w8(0x8B); lk_w8(0x00); break;
+            case ld8:  lk_w8(0x0F); lk_w8(0xB6); lk_w8(0x00); break;
+            case ld16: lk_w8(0x0F); lk_w8(0xB7); lk_w8(0x00); break;
+            case ld_ch: lk_w8(0x0F); lk_w8(0xBE); lk_w8(0x00); break;
+            case st_int: case st32: lk_w8(0x59); lk_w8(0x89); lk_w8(0x01); break;
+            case st64:
+            lk_w8(0x59); lk_w8(0x89); lk_w8(0x01);
+            lk_w8(0x89); lk_w8(0xC2); lk_w8(0xC1); lk_w8(0xFA); lk_w8(0x1F);
+            lk_w8(0x89); lk_w8(0x51); lk_w8(0x04); break;
+            case st8:  lk_w8(0x59); lk_w8(0x88); lk_w8(0x01); break;
+            case st16: lk_w8(0x59); lk_w8(0x66); lk_w8(0x89); lk_w8(0x01); break;
+            case st_ch: lk_w8(0x59); lk_w8(0x88); lk_w8(0x01);
+            lk_w8(0x0F); lk_w8(0xBE); lk_w8(0xC0); break;
+            case op_push: lk_w8(0x50); break;
+            case op_bor: lk_w8(0x59); lk_w8(0x09); lk_w8(0xC8); break;
+            case op_bxor: lk_w8(0x59); lk_w8(0x31); lk_w8(0xC8); break;
+            case op_band: lk_w8(0x59); lk_w8(0x21); lk_w8(0xC8); break;
+            case op_eq: lk_cmp(0x94); break;
+            case op_ne: lk_cmp(0x95); break;
+            case op_lt: lk_cmp(0x9C); break;
+            case op_gt: lk_cmp(0x9F); break;
+            case op_le: lk_cmp(0x9E); break;
+            case op_ge: lk_cmp(0x9D); break;
+            case op_shl: lk_w8(0x59); lk_w8(0x91); lk_w8(0xD3); lk_w8(0xE0); break;
+            case op_shr: lk_w8(0x59); lk_w8(0x91); lk_w8(0xD3); lk_w8(0xF8); break;
+            case op_add: lk_w8(0x59); lk_w8(0x01); lk_w8(0xC8); break;
+            case op_sub: lk_w8(0x59); lk_w8(0x29); lk_w8(0xC1); lk_w8(0x89); lk_w8(0xC8); break;
+            case op_mul: lk_w8(0x59); lk_w8(0x0F); lk_w8(0xAF); lk_w8(0xC1); break;
+            case op_div: lk_div(0); break;
+            case op_mod: lk_div(1); break;
             default:
-            if (操作码 >= OPEN && 操作码 <= CLRS)
+            if (opcode >= OPEN && opcode <= CLRS)
             {
-                /* 参数个数从紧随其后的 栈跳 指令操作数读取 */
-                参数个数 = (参数 == 栈跳 && i + 2 < 总槽) ? 代码[i + 2] : 0;
-                链接_系统调用(操作码 - OPEN, 参数个数);
-                if (操作码 == FREE)
+
+                argc = (param == stack_skip && i + 2 < total_slots) ? code[i + 2] : 0;
+                lk_syscall(opcode - OPEN, argc);
+                if (opcode == FREE)
                 {
-                    链接_写1字节(0x31);
-                    链接_写1字节(0xC0);
-                } /* xor eax,eax 与VM语义一致 */
+                    lk_w8(0x31);
+                    lk_w8(0xC0);
+                }
             }else
             {
-                printf("链接器: 未知指令 %d\n", 操作码);
+                printf("linker: unknown instruction %d\n", opcode);
                 exit(-1);
             }
         }
         ++i;
     }
 }
-/* 构建导入表: 描述符数组 + ILT + IAT + 函数名表 + DLL名。用"全局游标+直接下标存字节"顺序写入, 规避计算偏移传参/指针算术memcpy的+4错位 */
-void 链接_导入字节(int b)
-{
-    链接_导入表[链接_导入_标] = (uint8_t)b;
-    链接_导入_标 = 链接_导入_标 + 1;
-}
-void 链接_导入字(int v)
-{
-    链接_导入字节(v);
-    链接_导入字节(v >> 8);
-}
-void 链接_导入双字(int v)
-{
-    链接_导入字节(v);
-    链接_导入字节(v >> 8);
-    链接_导入字节(v >> 16);
-    链接_导入字节(v >> 24);
-}
-void 链接_建导入表()
-{
-    int i, k, n, 总, p, 名长, dll偏移, 名字区, j,*序,*名偏移;
-    char *名;
 
-    序 = malloc(链接_导入总数 * sizeof(int));
-    名偏移 = malloc(链接_导入总数 * sizeof(int));
+void lk_imp_byte(int b)
+{
+    lk_import[lk_imp_b] = (uint8_t)b;
+    lk_imp_b = lk_imp_b + 1;
+}
+void lk_imp_word(int v)
+{
+    lk_imp_byte(v);
+    lk_imp_byte(v >> 8);
+}
+void lk_imp_dword(int v)
+{
+    lk_imp_byte(v);
+    lk_imp_byte(v >> 8);
+    lk_imp_byte(v >> 16);
+    lk_imp_byte(v >> 24);
+}
+void lk_build_import()
+{
+    int i, k, n, total, p, name_len, dll_off, name_area, j,*seq,*name_off;
+    char *nm;
+
+    seq = malloc(lk_imp_count * sizeof(int));
+    name_off = malloc(lk_imp_count * sizeof(int));
     n = 0; i = 0;
-    while ( i < 链接_导入总数)
+    while ( i < lk_imp_count)
     {
-        if(链接_导入使用[i])
+        if(lk_imp_use[i])
         {
-            序[n++] = i;
+            seq[n++] = i;
         }
         ++i;
     }
-    链接_导入函数数 = n;
-    名字区 = 40 + (n + 1) * 8;
-    链接_IAT偏移 = 40 + (n + 1) * 4;
-    /* 第一遍: 计算各函数名偏移(与顺序写入位置一致) */
-    p = 名字区; k = 0;
+    lk_imp_func_count = n;
+    name_area = 40 + (n + 1) * 8;
+    lk_iat_off = 40 + (n + 1) * 4;
+
+    p = name_area; k = 0;
     while ( k < n)
     {
-        名偏移[k] = p;
-        名长 = strlen(链接_导入名(序[k])) + 1;
-        p = (p + 2 + 名长 + 1) & ~1;
+        name_off[k] = p;
+        name_len = strlen(lk_imp_name(seq[k])) + 1;
+        p = (p + 2 + name_len + 1) & ~1;
         ++k;
     }
-    dll偏移 = p;
+    dll_off = p;
 
-    总 = dll偏移 + 11 + 16;
-    链接_导入表 = malloc(总);
-    memset(链接_导入表, 0, 总);
-    /* 顺序写入 */
-    链接_导入_标 = 0;
-    /* 描述符[0]: OFT=40, TimeDateStamp=0, ForwarderChain=0, Name, FT */
-    链接_导入双字(40);
-    链接_导入双字(0);
-    链接_导入双字(0);
-    链接_导入双字(dll偏移);
-    链接_导入双字(链接_IAT偏移);
-    /* 终止描述符: 5个零DWORD */
+    total = dll_off + 11 + 16;
+    lk_import = malloc(total);
+    memset(lk_import, 0, total);
+
+    lk_imp_b = 0;
+
+    lk_imp_dword(40);
+    lk_imp_dword(0);
+    lk_imp_dword(0);
+    lk_imp_dword(dll_off);
+    lk_imp_dword(lk_iat_off);
+
     k = 0;
     while ( k < 5)
     {
-        链接_导入双字(0);
+        lk_imp_dword(0);
         ++k;
     }
-    /* ILT (n+1项, 末项0) */
+
     k = 0;
     while ( k < n)
     {
-        链接_导入双字(名偏移[k]);
+        lk_imp_dword(name_off[k]);
         ++k;
     }
-    链接_导入双字(0);
-    /* IAT (n+1项, 末项0) */
+    lk_imp_dword(0);
+
     k = 0;
     while ( k < n)
     {
-        链接_导入双字(名偏移[k]);
+        lk_imp_dword(name_off[k]);
         ++k;
     }
-    链接_导入双字(0);
-    /* 函数名区: hint(2字节0) + 名字(含NUL) + 偶数对齐 */
+    lk_imp_dword(0);
+
     k = 0;
     while ( k < n)
     {
-        名 = 链接_导入名(序[k]);
-        名长 = strlen(名) + 1;
-        链接_导入字(0);
+        nm = lk_imp_name(seq[k]);
+        name_len = strlen(nm) + 1;
+        lk_imp_word(0);
         j = 0;
-        while ( j < 名长)
+        while ( j < name_len)
         {
-            链接_导入字节(名[j]);
+            lk_imp_byte(nm[j]);
             ++j;
         }
-        if ((链接_导入_标 & 1) != 0)
-        链接_导入字节(0);
-        链接_导入序号[序[k]] = k;
+        if ((lk_imp_b & 1) != 0)
+        lk_imp_byte(0);
+        lk_imp_idx[seq[k]] = k;
         ++k;
     }
-    /* DLL名 */
-    名 = "msvcrt.dll";
+
+    nm = "msvcrt.dll";
     j = 0;
-    while ( j < 11) { 链接_导入字节(名[j]); ++j; }
-    链接_导入表长 = (dll偏移 + 11 + 3) & ~3;
-    free(序);
-    free(名偏移);
+    while ( j < 11) { lk_imp_byte(nm[j]); ++j; }
+    lk_imp_len = (dll_off + 11 + 3) & ~3;
+    free(seq);
+    free(name_off);
 }
-/* 全程用全局游标+直接下标读写字节, 规避计算偏移缺陷。导入表内部指针(OFT/Name/FT/ILT/IAT)建表时是节内偏移, 布局确定后加 导入rva 转成RVA */
-void 链接_导入加基址(int 基)
+
+void lk_imp_add_base(int base)
 {
     int v, b;
-    b = 链接_导入表[链接_导入_标];
-    链接_导入_标 = 链接_导入_标 + 1;
+    b = lk_import[lk_imp_b];
+    lk_imp_b = lk_imp_b + 1;
     v = b;
-    b = 链接_导入表[链接_导入_标];
-    链接_导入_标 = 链接_导入_标 + 1;
+    b = lk_import[lk_imp_b];
+    lk_imp_b = lk_imp_b + 1;
     v = v | (b << 8);
-    b = 链接_导入表[链接_导入_标];
-    链接_导入_标 = 链接_导入_标 + 1;
+    b = lk_import[lk_imp_b];
+    lk_imp_b = lk_imp_b + 1;
     v = v | (b << 16);
-    b = 链接_导入表[链接_导入_标];
-    链接_导入_标 = 链接_导入_标 + 1;
+    b = lk_import[lk_imp_b];
+    lk_imp_b = lk_imp_b + 1;
     v = v | (b << 24);
-    v = v + 基;
-    链接_导入_标 = 链接_导入_标 - 4;
-    链接_导入双字(v);
+    v = v + base;
+    lk_imp_b = lk_imp_b - 4;
+    lk_imp_dword(v);
 }
-void 链接_导入跳双字()
+void lk_imp_jmp_dword()
 {
-    链接_导入_标 = 链接_导入_标 + 4;
+    lk_imp_b = lk_imp_b + 4;
 }
-void 链接_导入表重定位(int 基)
+void lk_imp_reloc(int base)
 {
     int k, n;
-    n = 链接_导入函数数;
-    链接_导入_标 = 0;
-    链接_导入加基址(基);                          /* 描述符 OFT */
-    链接_导入跳双字();                            /* TimeDateStamp 保持0 */
-    链接_导入跳双字();                            /* ForwarderChain 保持0 */
-    链接_导入加基址(基);                          /* 描述符 Name */
-    链接_导入加基址(基);                          /* 描述符 FT */
-    k = 0; while ( k < 5) { 链接_导入跳双字(); ++k; }   /* 终止描述符5个零DWORD */
-    k = 0; while ( k < n) { 链接_导入加基址(基); ++k; } /* ILT n项 */
-    链接_导入跳双字();                            /* ILT 终止0 */
-    k = 0; while ( k < n) { 链接_导入加基址(基); ++k; } /* IAT n项 */
-    链接_导入跳双字();                            /* IAT 终止0 */
+    n = lk_imp_func_count;
+    lk_imp_b = 0;
+    lk_imp_add_base(base);
+    lk_imp_jmp_dword();
+    lk_imp_jmp_dword();
+    lk_imp_add_base(base);
+    lk_imp_add_base(base);
+    k = 0; while ( k < 5) { lk_imp_jmp_dword(); ++k; }
+    k = 0; while ( k < n) { lk_imp_add_base(base); ++k; }
+    lk_imp_jmp_dword();
+    k = 0; while ( k < n) { lk_imp_add_base(base); ++k; }
+    lk_imp_jmp_dword();
 }
-/* 插入排序: 按RVA升序排列重定位项 (不依赖qsort和函数指针, 便于自举) */
-void 链接_重定位排序()
+
+void lk_reloc_sort()
 {
-    int i, j, 键;
+    int i, j, key;
     i = 1;
-    while (i < 链接_重定位数)
+    while (i < lk_reloc_count)
     {
-        键 = 链接_重定位[i];
+        key = lk_reloc[i];
         j = i - 1;
-        while (j >= 0 && 链接_重定位[j] > 键)
+        while (j >= 0 && lk_reloc[j] > key)
         {
-            链接_重定位[j + 1] = 链接_重定位[j];
+            lk_reloc[j + 1] = lk_reloc[j];
             --j;
         }
-        链接_重定位[j + 1] = 键; ++i;
+        lk_reloc[j + 1] = key; ++i;
     }
 }
-/* 重定位表顺序写入助手: 全局游标+直接下标, 规避变量偏移传参的+4错位 */
-void 链接_重定位字节(int b)
+
+void lk_reloc_byte(int b)
 {
-    链接_重定位表缓冲[链接_重定位_标] = (uint8_t)b;
-    链接_重定位_标 = 链接_重定位_标 + 1;
+    lk_reloc_buf[lk_reloc_b] = (uint8_t)b;
+    lk_reloc_b = lk_reloc_b + 1;
 }
-void 链接_重定位字(int v)
+void lk_reloc_word(int v)
 {
-    链接_重定位字节(v);
-    链接_重定位字节(v >> 8);
+    lk_reloc_byte(v);
+    lk_reloc_byte(v >> 8);
 }
-void 链接_重定位双字(int v)
+void lk_reloc_dword(int v)
 {
-    链接_重定位字节(v);
-    链接_重定位字节(v >> 8);
-    链接_重定位字节(v >> 16);
-    链接_重定位字节(v >> 24);
+    lk_reloc_byte(v);
+    lk_reloc_byte(v >> 8);
+    lk_reloc_byte(v >> 16);
+    lk_reloc_byte(v >> 24);
 }
-/* 构建基址重定位表 (.reloc), 按4K页分块, 类型 IMAGE_REL_BASED_HIGHLOW */
-uint8_t *链接_建重定位表(int *出长)
+
+uint8_t *lk_build_reloc(int *out_len)
 {
-    int p, q, 页, 计, 块长, 总长;
-    链接_重定位排序();
-    /* 第一遍: 统计各页块, 计算总长 */
-    总长 = 0; p = 0;
-    while (p < 链接_重定位数)
+    int p, q, page, cnt, block_len, total_len;
+    lk_reloc_sort();
+
+    total_len = 0; p = 0;
+    while (p < lk_reloc_count)
     {
-        页 = 链接_重定位[p] & ~0xFFF;
-        计 = 0;
-        while (p < 链接_重定位数 && (链接_重定位[p] & ~0xFFF) == 页)
+        page = lk_reloc[p] & ~0xFFF;
+        cnt = 0;
+        while (p < lk_reloc_count && (lk_reloc[p] & ~0xFFF) == page)
         {
             ++p;
-            ++计;
+            ++cnt;
         }
-        块长 = 8 + 计 * 2;
+        block_len = 8 + cnt * 2;
 
-        if (计 & 1)
-        块长 = 块长 + 2;
+        if (cnt & 1)
+        block_len = block_len + 2;
 
-        总长 = 总长 + 块长;
+        total_len = total_len + block_len;
     }
-    链接_重定位表缓冲 = malloc(总长 + 16);
-    /* 第二遍: 全局游标顺序写入, 块大小预先算好无需回填 */
-    链接_重定位_标 = 0; p = 0;
-    while (p < 链接_重定位数)
+    lk_reloc_buf = malloc(total_len + 16);
+
+    lk_reloc_b = 0; p = 0;
+    while (p < lk_reloc_count)
     {
-        页 = 链接_重定位[p] & ~0xFFF;
-        计 = 0; q = p;
-        while (q < 链接_重定位数 && (链接_重定位[q] & ~0xFFF) == 页)
+        page = lk_reloc[p] & ~0xFFF;
+        cnt = 0; q = p;
+        while (q < lk_reloc_count && (lk_reloc[q] & ~0xFFF) == page)
         {
             ++q;
-            ++计;
+            ++cnt;
         }
 
-        块长 = 8 + 计 * 2;
+        block_len = 8 + cnt * 2;
 
-        if (计 & 1)
-        块长 = 块长 + 2;
+        if (cnt & 1)
+        block_len = block_len + 2;
 
-        链接_重定位双字(页);
-        链接_重定位双字(块长);
+        lk_reloc_dword(page);
+        lk_reloc_dword(block_len);
 
         while (p < q)
         {
-            链接_重定位字(0x3000 | (链接_重定位[p] & 0xFFF));
+            lk_reloc_word(0x3000 | (lk_reloc[p] & 0xFFF));
             ++p;
         }
 
-        if (计 & 1)
-        链接_重定位字(0);
+        if (cnt & 1)
+        lk_reloc_word(0);
     }
-    *出长 = 链接_重定位_标;
-    return 链接_重定位表缓冲;
-}
-/* 共享层: 各后端共用的默认输出名推导 (源文件名去扩展名 + 后缀) */
-char *后端默认输出名(char *后缀)
-{
-    char *名, *点, *斜;
-    名 = malloc(strlen(全_源文件名称) + strlen(后缀) + 1);
-    strcpy(名, 全_源文件名称);
-    斜 = strrchr(名, '\\');
-
-    if (!斜)
-        斜 = strrchr(名, '/');
-
-    点 = strrchr(名, '.');
-
-    if (点 && (!斜 || 点 > 斜))
-        *点 = 0;
-
-    strcat(名, 后缀);
-
-    return 名;
-}
-void 链接_写段(struct FILE *f, uint8_t *数据, int 长, int 原始长)
-{
-    uint8_t *零;
-    零 = malloc(512);
-    if (!零) { printf("链接器: 内存不足(对齐填充)\n"); exit(-1); }
-    memset(零, 0, 512);
-    if (fwrite(数据, 1, 长, f) != 长) { printf("链接器: 写入输出文件失败(磁盘已满?)\n"); exit(-1); }
-
-    if (原始长 > 长 && fwrite(零, 1, 原始长 - 长, f) != 原始长 - 长)
-    { printf("链接器: 写入输出文件失败(磁盘已满?)\n"); exit(-1); }
-
-    free(零);
+    *out_len = lk_reloc_b;
+    return lk_reloc_buf;
 }
 
-/* 链接主流程: 翻译 → 布局 → 回填 → 写PE */
-int 链接生成PE(struct 目标模块结构 *模块, char *指定输出名)
+char *default_out_name(char *suffix)
 {
-    int 入口地址, 主槽, 数据长, 重定位长,文本rva, 文本文件, 文本原始, 数据rva, 数据文件, 数据原始,导入rva, 导入文件, 导入原始, 重定位rva,
-            重定位文件, 重定位原始, 映像大小;
-    uint32_t 基址, 值;
-    uint8_t *PE头, *重定位表;
-    struct 链接器修补项结构 *项, *临时项;
-    char *输出名;
+    char *nm, *dot, *slash;
+    nm = malloc(strlen(g_src_name) + strlen(suffix) + 1);
+    strcpy(nm, g_src_name);
+    slash = strrchr(nm, '\\');
+
+    if (!slash)
+        slash = strrchr(nm, '/');
+
+    dot = strrchr(nm, '.');
+
+    if (dot && (!slash || dot > slash))
+        *dot = 0;
+
+    strcat(nm, suffix);
+
+    return nm;
+}
+void lk_write_section(struct FILE *f, uint8_t *data, int len, int raw_len)
+{
+    uint8_t *zero;
+    zero = malloc(512);
+    if (!zero) { printf("linker: out of memory (alignment padding)\n"); exit(-1); }
+    memset(zero, 0, 512);
+    if (fwrite(data, 1, len, f) != len) { printf("linker: failed to write the output file (disk full?)\n"); exit(-1); }
+
+    if (raw_len > len && fwrite(zero, 1, raw_len - len, f) != raw_len - len)
+    { printf("linker: failed to write the output file (disk full?)\n"); exit(-1); }
+
+    free(zero);
+}
+
+int lk_gen_pe(struct target_mod_t *mod, char *out_name_arg)
+{
+    int entry_addr, main_slot, data_len, reloc_len,text_rva, text_file, text_raw, data_rva, data_file, data_raw,imp_rva, imp_file, imp_raw, reloc_rva,
+            reloc_file, reloc_raw, image_size;
+    uint32_t base_addr, val;
+    uint8_t *pe_hdr, *reloc_tab;
+    struct lk_patch_item_t *item, *tmp_item;
+    char *out_name;
     struct FILE *f;
-    uint8_t *dos头,*dos小程序;
-    dos头 = malloc(64);
-    if (!dos头) { printf("链接器: 内存不足(DOS头)\n"); exit(-1); }
-    memset(dos头, 0, 64);
-    dos头[0] = 0x4D;   dos头[1] = 0x5A;   dos头[2] = 0x90;   dos头[3] = 0x00;   dos头[4] = 0x03;   dos头[5] = 0x00;   dos头[6] = 0x00;   dos头[7] = 0x00;
-    dos头[8] = 0x04;   dos头[9] = 0x00;   dos头[10] = 0x00;  dos头[11] = 0x00;  dos头[12] = 0xFF;  dos头[13] = 0xFF;  dos头[14] = 0x00;  dos头[15] = 0x00;
-    dos头[16] = 0xB8;  dos头[17] = 0x00;  dos头[18] = 0x00;  dos头[19] = 0x00;  dos头[20] = 0x00;  dos头[21] = 0x00;  dos头[22] = 0x00;  dos头[23] = 0x00;
-    dos头[24] = 0x40;  dos头[25] = 0x00;  dos头[26] = 0x00;  dos头[27] = 0x00;  dos头[28] = 0x5A;  dos头[29] = 0x68;  dos头[30] = 0x69;  dos头[31] = 0x59;
-    dos头[32] = 0x75;  dos头[33] = 0x59;  dos头[34] = 0x61;  dos头[35] = 0x6E;  dos头[36] = 0x00;  dos头[37] = 0x28;  dos头[38] = 0x43;  dos头[39] = 0x29;
-    dos头[40] = 0x00;  dos头[41] = 0x57;  dos头[42] = 0x65;  dos头[43] = 0x69;  dos头[44] = 0x5A;  dos头[45] = 0x68;  dos头[46] = 0x6F;  dos头[47] = 0x6E;
-    dos头[48] = 0x67;  dos头[49] = 0x59;  dos头[50] = 0x75;  dos头[51] = 0x61;  dos头[52] = 0x6E;  dos头[53] = 0x00;  dos头[54] = 0x00;  dos头[55] = 0x00;
-    dos头[56] = 0x00;  dos头[57] = 0x00;  dos头[58] = 0x00;  dos头[59] = 0x00;  dos头[60] = 0x80;  dos头[61] = 0x00;  dos头[62] = 0x00;  dos头[63] = 0x00;
-    dos小程序 = malloc(64);
-    if (!dos小程序) { printf("链接器: 内存不足(DOS小程序)\n"); exit(-1); }
-    memset(dos小程序, 0, 64);
-    dos小程序[0] = 0x0e;   dos小程序[1] = 0x1f;   dos小程序[2] = 0xba;   dos小程序[3] = 0x0e;   dos小程序[4] = 0x00;   dos小程序[5] = 0xb4;   dos小程序[6] = 0x09;   dos小程序[7] = 0xcd;
-    dos小程序[8] = 0x21;   dos小程序[9] = 0xb8;   dos小程序[10] = 0x01;  dos小程序[11] = 0x4c;  dos小程序[12] = 0xcd;  dos小程序[13] = 0x21;  dos小程序[14] = 0x54;  dos小程序[15] = 0x68;
-    dos小程序[16] = 0x69;  dos小程序[17] = 0x73;  dos小程序[18] = 0x20;  dos小程序[19] = 0x70;  dos小程序[20] = 0x72;  dos小程序[21] = 0x6f;  dos小程序[22] = 0x67;  dos小程序[23] = 0x72;
-    dos小程序[24] = 0x61;  dos小程序[25] = 0x6d;  dos小程序[26] = 0x20;  dos小程序[27] = 0x63;  dos小程序[28] = 0x61;  dos小程序[29] = 0x6e;  dos小程序[30] = 0x6e;  dos小程序[31] = 0x6f;
-    dos小程序[32] = 0x74;  dos小程序[33] = 0x20;  dos小程序[34] = 0x62;  dos小程序[35] = 0x65;  dos小程序[36] = 0x20;  dos小程序[37] = 0x72;  dos小程序[38] = 0x75;  dos小程序[39] = 0x6e;
-    dos小程序[40] = 0x20;  dos小程序[41] = 0x69;  dos小程序[42] = 0x6e;  dos小程序[43] = 0x20;  dos小程序[44] = 0x44;  dos小程序[45] = 0x4f;  dos小程序[46] = 0x53;  dos小程序[47] = 0x20;
-    dos小程序[48] = 0x6d;  dos小程序[49] = 0x6f;  dos小程序[50] = 0x64;  dos小程序[51] = 0x65;  dos小程序[52] = 0x2e;  dos小程序[53] = 0x0d;  dos小程序[54] = 0x0d;  dos小程序[55] = 0x0a;
-    dos小程序[56] = 0x24;  dos小程序[57] = 0x00;  dos小程序[58] = 0x00;  dos小程序[59] = 0x00;  dos小程序[60] = 0x00;  dos小程序[61] = 0x00;  dos小程序[62] = 0x00;  dos小程序[63] = 0x00;
-    /* 1. 入口函数 (main 或 开始) */
-//    入口地址 = 单词main->地址 ? 单词main->地址 : 单词开始->地址;
-//    主槽 = (整数)((整数 *)入口地址 - 起始_全_代码段);
+    uint8_t *dos_hdr,*dos_stub;
+    dos_hdr = malloc(64);
+    if (!dos_hdr) { printf("linker: out of memory (DOS header)\n"); exit(-1); }
+    memset(dos_hdr, 0, 64);
+    dos_hdr[0] = 0x4D;   dos_hdr[1] = 0x5A;   dos_hdr[2] = 0x90;   dos_hdr[3] = 0x00;   dos_hdr[4] = 0x03;   dos_hdr[5] = 0x00;   dos_hdr[6] = 0x00;   dos_hdr[7] = 0x00;
+    dos_hdr[8] = 0x04;   dos_hdr[9] = 0x00;   dos_hdr[10] = 0x00;  dos_hdr[11] = 0x00;  dos_hdr[12] = 0xFF;  dos_hdr[13] = 0xFF;  dos_hdr[14] = 0x00;  dos_hdr[15] = 0x00;
+    dos_hdr[16] = 0xB8;  dos_hdr[17] = 0x00;  dos_hdr[18] = 0x00;  dos_hdr[19] = 0x00;  dos_hdr[20] = 0x00;  dos_hdr[21] = 0x00;  dos_hdr[22] = 0x00;  dos_hdr[23] = 0x00;
+    dos_hdr[24] = 0x40;  dos_hdr[25] = 0x00;  dos_hdr[26] = 0x00;  dos_hdr[27] = 0x00;  dos_hdr[28] = 0x5A;  dos_hdr[29] = 0x68;  dos_hdr[30] = 0x69;  dos_hdr[31] = 0x59;
+    dos_hdr[32] = 0x75;  dos_hdr[33] = 0x59;  dos_hdr[34] = 0x61;  dos_hdr[35] = 0x6E;  dos_hdr[36] = 0x00;  dos_hdr[37] = 0x28;  dos_hdr[38] = 0x43;  dos_hdr[39] = 0x29;
+    dos_hdr[40] = 0x00;  dos_hdr[41] = 0x57;  dos_hdr[42] = 0x65;  dos_hdr[43] = 0x69;  dos_hdr[44] = 0x5A;  dos_hdr[45] = 0x68;  dos_hdr[46] = 0x6F;  dos_hdr[47] = 0x6E;
+    dos_hdr[48] = 0x67;  dos_hdr[49] = 0x59;  dos_hdr[50] = 0x75;  dos_hdr[51] = 0x61;  dos_hdr[52] = 0x6E;  dos_hdr[53] = 0x00;  dos_hdr[54] = 0x00;  dos_hdr[55] = 0x00;
+    dos_hdr[56] = 0x00;  dos_hdr[57] = 0x00;  dos_hdr[58] = 0x00;  dos_hdr[59] = 0x00;  dos_hdr[60] = 0x80;  dos_hdr[61] = 0x00;  dos_hdr[62] = 0x00;  dos_hdr[63] = 0x00;
+    dos_stub = malloc(64);
+    if (!dos_stub) { printf("linker: out of memory (DOS stub)\n"); exit(-1); }
+    memset(dos_stub, 0, 64);
+    dos_stub[0] = 0x0e;   dos_stub[1] = 0x1f;   dos_stub[2] = 0xba;   dos_stub[3] = 0x0e;   dos_stub[4] = 0x00;   dos_stub[5] = 0xb4;   dos_stub[6] = 0x09;   dos_stub[7] = 0xcd;
+    dos_stub[8] = 0x21;   dos_stub[9] = 0xb8;   dos_stub[10] = 0x01;  dos_stub[11] = 0x4c;  dos_stub[12] = 0xcd;  dos_stub[13] = 0x21;  dos_stub[14] = 0x54;  dos_stub[15] = 0x68;
+    dos_stub[16] = 0x69;  dos_stub[17] = 0x73;  dos_stub[18] = 0x20;  dos_stub[19] = 0x70;  dos_stub[20] = 0x72;  dos_stub[21] = 0x6f;  dos_stub[22] = 0x67;  dos_stub[23] = 0x72;
+    dos_stub[24] = 0x61;  dos_stub[25] = 0x6d;  dos_stub[26] = 0x20;  dos_stub[27] = 0x63;  dos_stub[28] = 0x61;  dos_stub[29] = 0x6e;  dos_stub[30] = 0x6e;  dos_stub[31] = 0x6f;
+    dos_stub[32] = 0x74;  dos_stub[33] = 0x20;  dos_stub[34] = 0x62;  dos_stub[35] = 0x65;  dos_stub[36] = 0x20;  dos_stub[37] = 0x72;  dos_stub[38] = 0x75;  dos_stub[39] = 0x6e;
+    dos_stub[40] = 0x20;  dos_stub[41] = 0x69;  dos_stub[42] = 0x6e;  dos_stub[43] = 0x20;  dos_stub[44] = 0x44;  dos_stub[45] = 0x4f;  dos_stub[46] = 0x53;  dos_stub[47] = 0x20;
+    dos_stub[48] = 0x6d;  dos_stub[49] = 0x6f;  dos_stub[50] = 0x64;  dos_stub[51] = 0x65;  dos_stub[52] = 0x2e;  dos_stub[53] = 0x0d;  dos_stub[54] = 0x0d;  dos_stub[55] = 0x0a;
+    dos_stub[56] = 0x24;  dos_stub[57] = 0x00;  dos_stub[58] = 0x00;  dos_stub[59] = 0x00;  dos_stub[60] = 0x00;  dos_stub[61] = 0x00;  dos_stub[62] = 0x00;  dos_stub[63] = 0x00;
 
-    主槽 = 模块->入口槽;
+    main_slot = mod->entry_slot;
 
-    /* 2. 生成机器码 */
-    链接_机器码容量 = 源码缓冲区大小 * 2;链接_机器码 = malloc(链接_机器码容量);链接_机器码长度 = 0;
-    if (!链接_机器码) { printf("链接器: 内存不足(机器码缓冲)\n"); exit(-1); }
-    链接_修补列表 = 0;链接_重定位数 = 0;链接_重定位容 = 0;链接_重定位 = 0;
-    memset(链接_导入使用, 0, 链接_导入总数 * sizeof(int));
-    链接_启动代码(主槽); 链接_翻译代码(模块);
-    /* 3. 导入表 */
-    链接_建导入表();
-    /* 4. 节布局 (内存0x1000对齐, 文件0x200对齐) */
-    基址 = 0x00400000;
-    数据长 = 模块->数据长;
-    if (数据长 == 0) 数据长 = 4;
-    文本rva = 0x1000; 文本文件 = 0x400; 文本原始 = 计算字节对齐位置(链接_机器码长度, 0x200);
-    数据rva = 计算字节对齐位置(文本rva + 链接_机器码长度, 0x1000);
-    数据文件 = 文本文件 + 文本原始; 数据原始 = 计算字节对齐位置(数据长, 0x200);
-    导入rva = 计算字节对齐位置(数据rva + 数据长, 0x1000);
-    导入文件 = 数据文件 + 数据原始; 导入原始 = 计算字节对齐位置(链接_导入表长, 0x200);
-    链接_导入表重定位(导入rva);                   /* 导入表内部指针: 节内偏移 → RVA */
+    lk_mcode_cap = src_buf_size * 2;lk_mcode = malloc(lk_mcode_cap);lk_mcode_len = 0;
+    if (!lk_mcode) { printf("linker: out of memory (machine code buffer)\n"); exit(-1); }
+    lk_patch_list = 0;lk_reloc_count = 0;lk_reloc_cap = 0;lk_reloc = 0;
+    memset(lk_imp_use, 0, lk_imp_count * sizeof(int));
+    lk_startup(main_slot); lk_translate(mod);
 
-    /* 5. 回填所有修补点, 绝对地址登记重定位 */
-    项 = 链接_修补列表;
-    while ( 项)
+    lk_build_import();
+
+    base_addr = 0x00400000;
+    data_len = mod->data_len;
+    if (data_len == 0) data_len = 4;
+    text_rva = 0x1000; text_file = 0x400; text_raw = align_pos(lk_mcode_len, 0x200);
+    data_rva = align_pos(text_rva + lk_mcode_len, 0x1000);
+    data_file = text_file + text_raw; data_raw = align_pos(data_len, 0x200);
+    imp_rva = align_pos(data_rva + data_len, 0x1000);
+    imp_file = data_file + data_raw; imp_raw = align_pos(lk_imp_len, 0x200);
+    lk_imp_reloc(imp_rva);
+
+    item = lk_patch_list;
+    while ( item)
     {
-        if (项->类型 == 链接_修补_相对)
-        值 = (uint32_t)(链接_映射[项->目标] - (项->位置 + 4));
+        if (item->type == lk_patch_rel)
+        val = (uint32_t)(lk_map[item->target] - (item->pos + 4));
 
-        else if (项->类型 == 链接_修补_数据)
+        else if (item->type == lk_patch_data)
         {
-            值 = 基址 + 数据rva + 项->目标;
-            链接_重定位记录(文本rva + 项->位置);
-        }else if (项->类型 == 链接_修补_代码)
+            val = base_addr + data_rva + item->target;
+            lk_reloc_rec(text_rva + item->pos);
+        }else if (item->type == lk_patch_code)
         {
-            值 = 基址 + 文本rva + 链接_映射[项->目标];
-            链接_重定位记录(文本rva + 项->位置);
+            val = base_addr + text_rva + lk_map[item->target];
+            lk_reloc_rec(text_rva + item->pos);
         }else
         {
-            值 = 基址 + 导入rva + 链接_IAT偏移 + 链接_导入序号[项->目标] * 4;
-            链接_重定位记录(文本rva + 项->位置);
+            val = base_addr + imp_rva + lk_iat_off + lk_imp_idx[item->target] * 4;
+            lk_reloc_rec(text_rva + item->pos);
         }
-        链接_写32(链接_机器码, 项->位置, 值); 临时项 = 项; 项 = 项->下一个; free(临时项);
+        lk_w32(lk_mcode, item->pos, val); tmp_item = item; item = item->next; free(tmp_item);
     }
-    链接_修补列表 = ((void *)0);
-    /* 6. 重定位表 */
-    重定位表 = 链接_建重定位表(&重定位长);
+    lk_patch_list = ((void *)0);
 
-    重定位rva = 计算字节对齐位置(导入rva + 链接_导入表长, 0x1000);
-    重定位文件 = 导入文件 + 导入原始;
-    重定位原始 = 计算字节对齐位置(重定位长, 0x200);
-    映像大小 = 计算字节对齐位置(重定位rva + 重定位长, 0x1000);
+    reloc_tab = lk_build_reloc(&reloc_len);
 
-    /* 7. 组装PE头 (DOS头 + NT头 + 节表, 共0x400字节) */
-    PE头 = malloc(0x400);
-    if (!PE头) { printf("链接器: 内存不足(PE头)\n"); exit(-1); }
-    memset(PE头, 0, 0x400);
-    memcpy(PE头, dos头, 64);
-    memcpy(PE头 + 0x40, dos小程序, 64);
-    PE头[0x80] = 'P'; PE头[0x81] = 'E';                             /* PE签名 */
-    链接_写16(PE头, 0x84, 0x014C);                                /* Machine: i386 */
-    链接_写16(PE头, 0x86, 4);                                     /* 节数 */
-    链接_写16(PE头, 0x94, 224);                                   /* SizeOfOptionalHeader */
-    链接_写16(PE头, 0x96, 0x0102);                                /* EXECUTABLE | 32BIT */
-    链接_写16(PE头, 0x98, 0x10B);                                 /* PE32 魔数 */
-    PE头[0x9A] = 1;                                               /* 链接器版本 1.0 */
-    链接_写32(PE头, 0x9C, 文本原始);                              /* SizeOfCode */
-    链接_写32(PE头, 0xA0, 数据原始 + 导入原始 + 重定位原始);        /* SizeOfInitializedData */
-    链接_写32(PE头, 0xA8, 文本rva);                               /* 入口点 = crt0 */
-    链接_写32(PE头, 0xAC, 文本rva);                               /* BaseOfCode */
-    链接_写32(PE头, 0xB0, 数据rva);                               /* BaseOfData */
-    链接_写32(PE头, 0xB4, 基址);                                  /* ImageBase */
-    链接_写32(PE头, 0xB8, 0x1000);                                /* SectionAlignment */
-    链接_写32(PE头, 0xBC, 0x200);                                 /* FileAlignment */
-    链接_写16(PE头, 0xC0, 4);                                     /* OS版本 4.0 */
-    链接_写16(PE头, 0xC8, 4);                                     /* 子系统版本 4.0 */
-    链接_写32(PE头, 0xD0, 映像大小);                                /* SizeOfImage */
-    链接_写32(PE头, 0xD4, 0x400);                                 /* SizeOfHeaders */
-    链接_写16(PE头, 0xDC, 3);                                     /* Subsystem: 控制台 */
-    链接_写16(PE头, 0xDE, 0x0040);                                /* DYNAMIC_BASE (支持ASLR) */
-    链接_写32(PE头, 0xE0, 0x100000);                              /* 栈保留 1MB */
-    链接_写32(PE头, 0xE4, 0x1000);                                /* 栈提交 */
-    链接_写32(PE头, 0xE8, 0x100000);                              /* 堆保留 */
-    链接_写32(PE头, 0xEC, 0x1000);                                /* 堆提交 */
-    链接_写32(PE头, 0xF4, 16);                                    /* 目录项数 */
-    链接_写32(PE头, 0x100, 导入rva);                              /* 目录[1] 导入表 */
-    链接_写32(PE头, 0x104, 40);
-    链接_写32(PE头, 0x120, 重定位rva);                            /* 目录[5] 基址重定位 */
-    链接_写32(PE头, 0x124, 重定位长);
-    链接_写32(PE头, 0x158, 导入rva + 链接_IAT偏移);                /* 目录[12] IAT */
-    链接_写32(PE头, 0x15C, (链接_导入函数数 + 1) * 4);
-    /* 节表 @ 0x178 */
-    memcpy(PE头 + 0x178, ".text", 5);
-    链接_写32(PE头, 0x180, 链接_机器码长度); 链接_写32(PE头, 0x184, 文本rva);
-    链接_写32(PE头, 0x188, 文本原始);   链接_写32(PE头, 0x18C, 文本文件);
-    链接_写32(PE头, 0x19C, 0x60000020);                           /* CODE|EXECUTE|READ */
-    memcpy(PE头 + 0x1A0, ".data", 5);
-    链接_写32(PE头, 0x1A8, 数据长);     链接_写32(PE头, 0x1AC, 数据rva);
-    链接_写32(PE头, 0x1B0, 数据原始);   链接_写32(PE头, 0x1B4, 数据文件);
-    链接_写32(PE头, 0x1C4, 0xC0000040);                           /* INITIALIZED_DATA|READ|WRITE */
-    memcpy(PE头 + 0x1C8, ".idata", 6);
-    链接_写32(PE头, 0x1D0, 链接_导入表长); 链接_写32(PE头, 0x1D4, 导入rva);
-    链接_写32(PE头, 0x1D8, 导入原始);     链接_写32(PE头, 0x1DC, 导入文件);
-    链接_写32(PE头, 0x1EC, 0xC0000040);
-    memcpy(PE头 + 0x1F0, ".reloc", 6);
-    链接_写32(PE头, 0x1F8, 重定位长);   链接_写32(PE头, 0x1FC, 重定位rva);
-    链接_写32(PE头, 0x200, 重定位原始); 链接_写32(PE头, 0x204, 重定位文件);
-    链接_写32(PE头, 0x214, 0x42000040);                           /* INITIALIZED_DATA|DISCARDABLE|READ */
+    reloc_rva = align_pos(imp_rva + lk_imp_len, 0x1000);
+    reloc_file = imp_file + imp_raw;
+    reloc_raw = align_pos(reloc_len, 0x200);
+    image_size = align_pos(reloc_rva + reloc_len, 0x1000);
 
-    /* 8. 写文件 */
-    输出名 = 指定输出名 ? 指定输出名 : 后端默认输出名(".exe");
-    f = fopen(输出名, "wb");
+    pe_hdr = malloc(0x400);
+    if (!pe_hdr) { printf("linker: out of memory (PE header)\n"); exit(-1); }
+    memset(pe_hdr, 0, 0x400);
+    memcpy(pe_hdr, dos_hdr, 64);
+    memcpy(pe_hdr + 0x40, dos_stub, 64);
+    pe_hdr[0x80] = 'P'; pe_hdr[0x81] = 'E';
+    lk_w16(pe_hdr, 0x84, 0x014C);
+    lk_w16(pe_hdr, 0x86, 4);
+    lk_w16(pe_hdr, 0x94, 224);
+    lk_w16(pe_hdr, 0x96, 0x0102);
+    lk_w16(pe_hdr, 0x98, 0x10B);
+    pe_hdr[0x9A] = 1;
+    lk_w32(pe_hdr, 0x9C, text_raw);
+    lk_w32(pe_hdr, 0xA0, data_raw + imp_raw + reloc_raw);
+    lk_w32(pe_hdr, 0xA8, text_rva);
+    lk_w32(pe_hdr, 0xAC, text_rva);
+    lk_w32(pe_hdr, 0xB0, data_rva);
+    lk_w32(pe_hdr, 0xB4, base_addr);
+    lk_w32(pe_hdr, 0xB8, 0x1000);
+    lk_w32(pe_hdr, 0xBC, 0x200);
+    lk_w16(pe_hdr, 0xC0, 4);
+    lk_w16(pe_hdr, 0xC8, 4);
+    lk_w32(pe_hdr, 0xD0, image_size);
+    lk_w32(pe_hdr, 0xD4, 0x400);
+    lk_w16(pe_hdr, 0xDC, 3);
+    lk_w16(pe_hdr, 0xDE, 0x0040);
+    lk_w32(pe_hdr, 0xE0, 0x100000);
+    lk_w32(pe_hdr, 0xE4, 0x1000);
+    lk_w32(pe_hdr, 0xE8, 0x100000);
+    lk_w32(pe_hdr, 0xEC, 0x1000);
+    lk_w32(pe_hdr, 0xF4, 16);
+    lk_w32(pe_hdr, 0x100, imp_rva);
+    lk_w32(pe_hdr, 0x104, 40);
+    lk_w32(pe_hdr, 0x120, reloc_rva);
+    lk_w32(pe_hdr, 0x124, reloc_len);
+    lk_w32(pe_hdr, 0x158, imp_rva + lk_iat_off);
+    lk_w32(pe_hdr, 0x15C, (lk_imp_func_count + 1) * 4);
+
+    memcpy(pe_hdr + 0x178, ".text", 5);
+    lk_w32(pe_hdr, 0x180, lk_mcode_len); lk_w32(pe_hdr, 0x184, text_rva);
+    lk_w32(pe_hdr, 0x188, text_raw);   lk_w32(pe_hdr, 0x18C, text_file);
+    lk_w32(pe_hdr, 0x19C, 0x60000020);
+    memcpy(pe_hdr + 0x1A0, ".data", 5);
+    lk_w32(pe_hdr, 0x1A8, data_len);     lk_w32(pe_hdr, 0x1AC, data_rva);
+    lk_w32(pe_hdr, 0x1B0, data_raw);   lk_w32(pe_hdr, 0x1B4, data_file);
+    lk_w32(pe_hdr, 0x1C4, 0xC0000040);
+    memcpy(pe_hdr + 0x1C8, ".idata", 6);
+    lk_w32(pe_hdr, 0x1D0, lk_imp_len); lk_w32(pe_hdr, 0x1D4, imp_rva);
+    lk_w32(pe_hdr, 0x1D8, imp_raw);     lk_w32(pe_hdr, 0x1DC, imp_file);
+    lk_w32(pe_hdr, 0x1EC, 0xC0000040);
+    memcpy(pe_hdr + 0x1F0, ".reloc", 6);
+    lk_w32(pe_hdr, 0x1F8, reloc_len);   lk_w32(pe_hdr, 0x1FC, reloc_rva);
+    lk_w32(pe_hdr, 0x200, reloc_raw); lk_w32(pe_hdr, 0x204, reloc_file);
+    lk_w32(pe_hdr, 0x214, 0x42000040);
+
+    out_name = out_name_arg ? out_name_arg : default_out_name(".exe");
+    f = fopen(out_name, "wb");
     if (!f)
     {
-    printf("链接器: 无法创建输出文件 %s\n", 输出名);
-    free(dos头); free(dos小程序); free(PE头);
-    free(链接_机器码); free(链接_导入表); free(重定位表);
-    free(链接_重定位); free(链接_映射);
-    free(链接_导入使用); free(链接_导入序号); free(链接_系统函数名);
-    if (!指定输出名) free(输出名);
+    printf("linker: cannot create the output file %s\n", out_name);
+    free(dos_hdr); free(dos_stub); free(pe_hdr);
+    free(lk_mcode); free(lk_import); free(reloc_tab);
+    free(lk_reloc); free(lk_map);
+    free(lk_imp_use); free(lk_imp_idx); free(lk_sys_name);
+    if (!out_name_arg) free(out_name);
     return -1;
     }
-    if (fwrite(PE头, 1, 0x400, f) != 0x400) { printf("链接器: 写入PE头失败(磁盘已满?)\n"); exit(-1); }
-    链接_写段(f, 链接_机器码, 链接_机器码长度, 文本原始);
-    链接_写段(f, (uint8_t *)模块->数据, 数据长, 数据原始);
-    链接_写段(f, 链接_导入表, 链接_导入表长, 导入原始);
-    链接_写段(f, 重定位表, 重定位长, 重定位原始);
-    if (fclose(f)) { printf("链接器: 警告: 关闭输出文件失败 %s\n", 输出名); }
-    free(dos头); free(dos小程序); free(PE头);
-    free(链接_机器码); free(链接_导入表); free(重定位表);
-    free(链接_重定位); free(链接_映射);
-    free(链接_导入使用); free(链接_导入序号); free(链接_系统函数名);
-    if (!指定输出名) free(输出名);
-//    printf("链接完成: %s (代码 %d 字节, 数据 %d 字节, 导入 %d 个函数, 重定位 %d 项)\n",输出名, 链接_机器码长度, 数据长, 链接_导入函数数, 链接_重定位数);
+    if (fwrite(pe_hdr, 1, 0x400, f) != 0x400) { printf("linker: failed to write the PE header (disk full?)\n"); exit(-1); }
+    lk_write_section(f, lk_mcode, lk_mcode_len, text_raw);
+    lk_write_section(f, (uint8_t *)mod->data, data_len, data_raw);
+    lk_write_section(f, lk_import, lk_imp_len, imp_raw);
+    lk_write_section(f, reloc_tab, reloc_len, reloc_raw);
+    if (fclose(f)) { printf("linker: warning: failed to close the output file %s\n", out_name); }
+    free(dos_hdr); free(dos_stub); free(pe_hdr);
+    free(lk_mcode); free(lk_import); free(reloc_tab);
+    free(lk_reloc); free(lk_map);
+    free(lk_imp_use); free(lk_imp_idx); free(lk_sys_name);
+    if (!out_name_arg) free(out_name);
+
     return 0;
 }
-void 初始化链接系统函数名()
+void init_lk_sys_names()
 {
-    链接_导入使用 = malloc(链接_导入总数 * sizeof(int));       /* 0..26系统函数 27=__getmainargs */
-    memset(链接_导入使用, 0, 链接_导入总数 * sizeof(int));
-    链接_导入序号 = malloc(链接_导入总数 * sizeof(int));       /* 导入序号 → 紧凑IAT下标 */
-    memset(链接_导入序号, 0, 链接_导入总数 * sizeof(int));
-    链接_系统函数名 = malloc(链接_系统函数数 * sizeof(char *));
+    lk_imp_use = malloc(lk_imp_count * sizeof(int));
+    memset(lk_imp_use, 0, lk_imp_count * sizeof(int));
+    lk_imp_idx = malloc(lk_imp_count * sizeof(int));
+    memset(lk_imp_idx, 0, lk_imp_count * sizeof(int));
+    lk_sys_name = malloc(lk_sys_count * sizeof(char *));
 
-    链接_系统函数名[0]  = "_open";  链接_系统函数名[1]  = "_read";  链接_系统函数名[2]  = "_creat"; 链接_系统函数名[3]  = "_write";
-    链接_系统函数名[4]  = "_lseek"; 链接_系统函数名[5]  = "_close"; 链接_系统函数名[6]  = "fopen";  链接_系统函数名[7]  = "fwrite";
-    链接_系统函数名[8]  = "fread";  链接_系统函数名[9]  = "fclose"; 链接_系统函数名[10] = "strlen"; 链接_系统函数名[11] = "printf";
-    链接_系统函数名[12] = "malloc"; 链接_系统函数名[13] = "memset"; 链接_系统函数名[14] = "memcmp"; 链接_系统函数名[15] = "realloc";
-    链接_系统函数名[16] = "free";   链接_系统函数名[17] = "memcpy"; 链接_系统函数名[18] = "strcpy"; 链接_系统函数名[19] = "strncpy";
-    链接_系统函数名[20] = "strcmp"; 链接_系统函数名[21] = "strncmp";链接_系统函数名[22] = "strcat"; 链接_系统函数名[23] = "strrchr";
-    链接_系统函数名[24] = "strchr"; 链接_系统函数名[25] = "_strdup";链接_系统函数名[26] = "exit"; 链接_系统函数名[27] = "_getch"; 链接_系统函数名[28] = "_kbhit"; 链接_系统函数名[29] = "system";
+    lk_sys_name[0]  = "_open";  lk_sys_name[1]  = "_read";  lk_sys_name[2]  = "_creat"; lk_sys_name[3]  = "_write";
+    lk_sys_name[4]  = "_lseek"; lk_sys_name[5]  = "_close"; lk_sys_name[6]  = "fopen";  lk_sys_name[7]  = "fwrite";
+    lk_sys_name[8]  = "fread";  lk_sys_name[9]  = "fclose"; lk_sys_name[10] = "strlen"; lk_sys_name[11] = "printf";
+    lk_sys_name[12] = "malloc"; lk_sys_name[13] = "memset"; lk_sys_name[14] = "memcmp"; lk_sys_name[15] = "realloc";
+    lk_sys_name[16] = "free";   lk_sys_name[17] = "memcpy"; lk_sys_name[18] = "strcpy"; lk_sys_name[19] = "strncpy";
+    lk_sys_name[20] = "strcmp"; lk_sys_name[21] = "strncmp";lk_sys_name[22] = "strcat"; lk_sys_name[23] = "strrchr";
+    lk_sys_name[24] = "strchr"; lk_sys_name[25] = "_strdup";lk_sys_name[26] = "exit"; lk_sys_name[27] = "_getch"; lk_sys_name[28] = "_kbhit"; lk_sys_name[29] = "system";
 }
-///////////////////////////////////////////////////////////////连接器-结束
 
-/* ================= 中间码层: 规范化/本地化/优化/序列化 ================= */
-/* 后端SDK: 指令槽宽(1或2)。解码契约唯一权威, 所有扫描循环必须经此, 不得默写 */
-int 中间码槽宽(int 码)
+int IR_SLOT_W(int op)
 {
-    if (码 <= 栈跳 || 码 == 载址 || 码 == 载函 || 码 == 跳累) return 2;
+    if (op <= stack_skip || op == ld_addr || op == ld_fn || op == jmp_acc) return 2;
     return 1;
 }
-/* 规范化: 跳转目标→槽号; 数据地址→载址+偏移。此后中间码位置无关, 可序列化 */
-void 中间码规范化()
+
+void ir_normalize()
 {
-    int i, 总槽, 码, 参, k;
-    总槽 = ((int)全_代码段 - (int)起始_全_代码段) / sizeof(int) + 1;
+    int i, total_slots, op, arg, k;
+    total_slots = ((int)g_code - (int)g_code_base) / sizeof(int) + 1;
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
     {
-        码 = 起始_全_代码段[i];
-        if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳 || 码 == 载函)
+        op = g_code_base[i];
+        if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz || op == ld_fn)
         {
-            参 = 起始_全_代码段[i + 1];
-            起始_全_代码段[i + 1] = (参 - (int)起始_全_代码段) / sizeof(int);
+            arg = g_code_base[i + 1];
+            g_code_base[i + 1] = (arg - (int)g_code_base) / sizeof(int);
             i = i + 2;
         }
-        else { i = i + 中间码槽宽(码); }
+        else { i = i + IR_SLOT_W(op); }
     }
     k = 0;
-    while (k < 全_地址槽数)
+    while (k < g_addr_slot_count)
     {
-        i = 全_地址槽[k];
-        起始_全_代码段[i - 1] = 载址;
-        起始_全_代码段[i] = 起始_全_代码段[i] - (int)起始_全_数据段;
+        i = g_addr_slot[k];
+        g_code_base[i - 1] = ld_addr;
+        g_code_base[i] = g_code_base[i] - (int)g_data_base;
         ++k;
     }
 }
-/* 本地化: 槽号→宿主指针; 载址→载全+宿主地址。虚拟机后端专用适配 */
-void 中间码本地化(struct 目标模块结构 *模块)
+
+void ir_localize(struct target_mod_t *mod)
 {
-    int i, 码;
+    int i, op;
     i = 1;
-    while (i < 模块->代码槽数)
+    while (i < mod->code_slots)
     {
-        码 = 模块->代码[i];
-        if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳 || 码 == 载函)
+        op = mod->code[i];
+        if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz || op == ld_fn)
         {
-        模块->代码[i + 1] = (int)(模块->代码 + 模块->代码[i + 1]);
+        mod->code[i + 1] = (int)(mod->code + mod->code[i + 1]);
         i = i + 2;
         }
-        else if (码 == 载址)
+        else if (op == ld_addr)
         {
-            模块->代码[i] = 载全;
-            模块->代码[i + 1] = (int)模块->数据 + 模块->代码[i + 1];
+            mod->code[i] = ld_all;
+            mod->code[i + 1] = (int)mod->data + mod->code[i + 1];
             i = i + 2;
         }
-        else { i = i + 中间码槽宽(码); }
+        else { i = i + IR_SLOT_W(op); }
     }
 }
-/* 窥孔优化: 常量折叠 载全a;压栈;载全b;二元 → 载全(a op b)。
-   含载址的折叠仅限加减且结果须落在数据段内(防越界误杀); 载全+载址对称折叠为载址。
-   跳转目标设屏障, 折叠窗口不得跨屏障; 压缩后用映射表重定位全部跳转与入口 */
-void 中间码优化()
+
+void ir_optimize()
 {
-    int i, 写, 总槽, 码, 运算, 左值, 右值, 结果, 可折, k, 数据长, *屏障, *映射;
-    总槽 = ((int)全_代码段 - (int)起始_全_代码段) / sizeof(int) + 1;
-    数据长 = (int)全_数据段 - (int)起始_全_数据段;
-    屏障 = malloc((总槽 + 1) * sizeof(int));
-    映射 = malloc((总槽 + 1) * sizeof(int));
-    if (!屏障 || !映射) { printf("中间码优化: 内存不足\n"); exit(-1); }
-    memset(屏障, 0, (总槽 + 1) * sizeof(int));
+    int i, wr, total_slots, op, arith, lval, rval, res, foldable, k, data_len, *barrier, *map;
+    total_slots = ((int)g_code - (int)g_code_base) / sizeof(int) + 1;
+    data_len = (int)g_data - (int)g_data_base;
+    barrier = malloc((total_slots + 1) * sizeof(int));
+    map = malloc((total_slots + 1) * sizeof(int));
+    if (!barrier || !map) { printf("ir optimizer: out of memory\n"); exit(-1); }
+    memset(barrier, 0, (total_slots + 1) * sizeof(int));
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
     {
-        码 = 起始_全_代码段[i];
-        if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳 || 码 == 载函)
+        op = g_code_base[i];
+        if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz || op == ld_fn)
         {
-            屏障[起始_全_代码段[i + 1]] = 1;
+            barrier[g_code_base[i + 1]] = 1;
             i = i + 2;
         }
-        else { i = i + 中间码槽宽(码); }
+        else { i = i + IR_SLOT_W(op); }
     }
-    写 = 1; i = 1;
-    while (i < 总槽)
+    wr = 1; i = 1;
+    while (i < total_slots)
     {
-        映射[i] = 写;
-        可折 = 0;
-        if (i + 5 < 总槽 && (起始_全_代码段[i] == 载全 || 起始_全_代码段[i] == 载址) && 起始_全_代码段[i + 2] == 压栈 && 起始_全_代码段[i + 3] == 载全)
+        map[i] = wr;
+        foldable = 0;
+        if (i + 5 < total_slots && (g_code_base[i] == ld_all || g_code_base[i] == ld_addr) && g_code_base[i + 2] == op_push && g_code_base[i + 3] == ld_all)
         {
-            运算 = 起始_全_代码段[i + 5];
-            if (起始_全_代码段[i] == 载址)
+            arith = g_code_base[i + 5];
+            if (g_code_base[i] == ld_addr)
             {
-                if ((运算 == 相加 || 运算 == 相减) && !屏障[i + 1] && !屏障[i + 2] && !屏障[i + 3] && !屏障[i + 4] && !屏障[i + 5])
+                if ((arith == op_add || arith == op_sub) && !barrier[i + 1] && !barrier[i + 2] && !barrier[i + 3] && !barrier[i + 4] && !barrier[i + 5])
                 {
-                    if (运算 == 相加) 结果 = 起始_全_代码段[i + 1] + 起始_全_代码段[i + 4];
-                    else 结果 = 起始_全_代码段[i + 1] - 起始_全_代码段[i + 4];
-                    if (结果 >= 0 && 结果 < 数据长) 可折 = 1;
+                    if (arith == op_add) res = g_code_base[i + 1] + g_code_base[i + 4];
+                    else res = g_code_base[i + 1] - g_code_base[i + 4];
+                    if (res >= 0 && res < data_len) foldable = 1;
                 }
             }
-            else if (运算 == 相加 || 运算 == 相减 || 运算 == 相乘 || 运算 == 位与 || 运算 == 位或 || 运算 == 异或 ||
-                       运算 == 等于 || 运算 == 不等 || 运算 == 小于 || 运算 == 大于 || 运算 == 小等 || 运算 == 大等)
+            else if (arith == op_add || arith == op_sub || arith == op_mul || arith == op_band || arith == op_bor || arith == op_bxor ||
+                       arith == op_eq || arith == op_ne || arith == op_lt || arith == op_gt || arith == op_le || arith == op_ge)
             {
-                if (!屏障[i + 1] && !屏障[i + 2] && !屏障[i + 3] && !屏障[i + 4] && !屏障[i + 5]) 可折 = 1;
+                if (!barrier[i + 1] && !barrier[i + 2] && !barrier[i + 3] && !barrier[i + 4] && !barrier[i + 5]) foldable = 1;
             }
         }
-        else if (i + 5 < 总槽 && 起始_全_代码段[i] == 载全 && 起始_全_代码段[i + 2] == 压栈 && 起始_全_代码段[i + 3] == 载址 && 起始_全_代码段[i + 5] == 相加)
+        else if (i + 5 < total_slots && g_code_base[i] == ld_all && g_code_base[i + 2] == op_push && g_code_base[i + 3] == ld_addr && g_code_base[i + 5] == op_add)
         {
-            if (!屏障[i + 1] && !屏障[i + 2] && !屏障[i + 3] && !屏障[i + 4] && !屏障[i + 5])
+            if (!barrier[i + 1] && !barrier[i + 2] && !barrier[i + 3] && !barrier[i + 4] && !barrier[i + 5])
             {
-                运算 = 相加;
-                结果 = 起始_全_代码段[i + 1] + 起始_全_代码段[i + 4];
-                if (结果 >= 0 && 结果 < 数据长) 可折 = 2;
+                arith = op_add;
+                res = g_code_base[i + 1] + g_code_base[i + 4];
+                if (res >= 0 && res < data_len) foldable = 2;
             }
         }
-        if (可折)
+        if (foldable)
         {
-            左值 = 起始_全_代码段[i + 1];
-            右值 = 起始_全_代码段[i + 4];
-            结果 = 0;
-            switch (运算)
+            lval = g_code_base[i + 1];
+            rval = g_code_base[i + 4];
+            res = 0;
+            switch (arith)
             {
-                case 相加: 结果 = 左值 + 右值; break;
-                case 相减: 结果 = 左值 - 右值; break;
-                case 相乘: 结果 = 左值 * 右值; break;
-                case 位与: 结果 = 左值 & 右值; break;
-                case 位或: 结果 = 左值 | 右值; break;
-                case 异或: 结果 = 左值 ^ 右值; break;
-                case 等于: 结果 = 左值 == 右值; break;
-                case 不等: 结果 = 左值 != 右值; break;
-                case 小于: 结果 = 左值 < 右值; break;
-                case 大于: 结果 = 左值 > 右值; break;
-                case 小等: 结果 = 左值 <= 右值; break;
-                case 大等: 结果 = 左值 >= 右值; break;
+                case op_add: res = lval + rval; break;
+                case op_sub: res = lval - rval; break;
+                case op_mul: res = lval * rval; break;
+                case op_band: res = lval & rval; break;
+                case op_bor: res = lval | rval; break;
+                case op_bxor: res = lval ^ rval; break;
+                case op_eq: res = lval == rval; break;
+                case op_ne: res = lval != rval; break;
+                case op_lt: res = lval < rval; break;
+                case op_gt: res = lval > rval; break;
+                case op_le: res = lval <= rval; break;
+                case op_ge: res = lval >= rval; break;
             }
-            if (可折 == 2) 起始_全_代码段[写] = 载址;
-            else 起始_全_代码段[写] = 起始_全_代码段[i];
-            起始_全_代码段[写 + 1] = 结果;
+            if (foldable == 2) g_code_base[wr] = ld_addr;
+            else g_code_base[wr] = g_code_base[i];
+            g_code_base[wr + 1] = res;
             k = i + 1;
-            while (k <= i + 5) { 映射[k] = 写; ++k; }
-            写 = 写 + 2;
+            while (k <= i + 5) { map[k] = wr; ++k; }
+            wr = wr + 2;
             i = i + 6;
         }
         else
         {
-            码 = 起始_全_代码段[i];
-            起始_全_代码段[写] = 码;
-            if (中间码槽宽(码) == 2)
+            op = g_code_base[i];
+            g_code_base[wr] = op;
+            if (IR_SLOT_W(op) == 2)
             {
-                映射[i + 1] = 写 + 1;
-                起始_全_代码段[写 + 1] = 起始_全_代码段[i + 1];
-                写 = 写 + 2;
+                map[i + 1] = wr + 1;
+                g_code_base[wr + 1] = g_code_base[i + 1];
+                wr = wr + 2;
                 i = i + 2;
             }else
             {
-                写 = 写 + 1;
+                wr = wr + 1;
                 i = i + 1;
             }
         }
     }
-    映射[总槽] = 写;
+    map[total_slots] = wr;
     i = 1;
-    while (i < 写)
+    while (i < wr)
     {
-        码 = 起始_全_代码段[i];
-        if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳 || 码 == 载函)
+        op = g_code_base[i];
+        if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz || op == ld_fn)
         {
-            起始_全_代码段[i + 1] = 映射[起始_全_代码段[i + 1]];
+            g_code_base[i + 1] = map[g_code_base[i + 1]];
             i = i + 2;
         }
-        else { i = i + 中间码槽宽(码); }
+        else { i = i + IR_SLOT_W(op); }
     }
-    全_入口槽 = 映射[全_入口槽];
-    全_代码段 = 起始_全_代码段 + (写 - 1);
-    free(屏障);
-    free(映射);
+    g_entry_slot = map[g_entry_slot];
+    g_code = g_code_base + (wr - 1);
+    free(barrier);
+    free(map);
 }
-/* .zir 格式: "ZHIR" | 版本=1 | 入口槽 | 数据长 | 代码槽数 | 数据段字节 | 代码槽(小端int32序列, 槽0为0) */
-/* 缓冲由调用方一次分配, 避免逐槽 malloc 风暴 */
-void 中间码_写整(struct FILE *f, int v, char *缓冲)
+
+void ir_write_int(struct FILE *f, int v, char *buf)
 {
-    缓冲[0] = v; 缓冲[1] = v >> 8; 缓冲[2] = v >> 16; 缓冲[3] = v >> 24;
-    if (fwrite(缓冲, 1, 4, f) != 4) { printf("写入中间码文件失败(磁盘已满?)\n"); exit(-1); }
+    buf[0] = v; buf[1] = v >> 8; buf[2] = v >> 16; buf[3] = v >> 24;
+    if (fwrite(buf, 1, 4, f) != 4) { printf("failed to write the IR file (disk full?)\n"); exit(-1); }
 }
-int 中间码_读整(struct FILE *f, char *缓冲)
+int ir_read_int(struct FILE *f, char *buf)
 {
     int v;
-    if (fread(缓冲, 1, 4, f) != 4) { printf("中间码文件截断\n"); exit(-1); }
-    v = (缓冲[0] & 255) | ((缓冲[1] & 255) << 8) | ((缓冲[2] & 255) << 16) | ((缓冲[3] & 255) << 24);
+    if (fread(buf, 1, 4, f) != 4) { printf("truncated IR file\n"); exit(-1); }
+    v = (buf[0] & 255) | ((buf[1] & 255) << 8) | ((buf[2] & 255) << 16) | ((buf[3] & 255) << 24);
     return v;
 }
-void 保存中间码(char *名)
+void save_ir(char *nm)
 {
     struct FILE *f;
-    int 数据长, 代码槽数, k;
-    char *缓冲;
-    数据长 = (int)全_数据段 - (int)起始_全_数据段;
-    代码槽数 = ((int)全_代码段 - (int)起始_全_代码段) / sizeof(int) + 1;
-    f = fopen(名, "wb");
-    if (!f) { printf("无法创建中间码文件 %s\n", 名); exit(-1); }
-    缓冲 = malloc(4);
-    if (fwrite("ZHIR", 1, 4, f) != 4) { printf("写入中间码文件头失败(磁盘已满?)\n"); exit(-1); }
-    中间码_写整(f, 1, 缓冲);
-    中间码_写整(f, 全_入口槽, 缓冲);
-    中间码_写整(f, 数据长, 缓冲);
-    中间码_写整(f, 代码槽数, 缓冲);
-    if (fwrite(起始_全_数据段, 1, 数据长, f) != 数据长) { printf("写入中间码数据段失败(磁盘已满?)\n"); exit(-1); }
+    int data_len, code_slots, k;
+    char *buf;
+    data_len = (int)g_data - (int)g_data_base;
+    code_slots = ((int)g_code - (int)g_code_base) / sizeof(int) + 1;
+    f = fopen(nm, "wb");
+    if (!f) { printf("cannot create the IR file %s\n", nm); exit(-1); }
+    buf = malloc(4);
+    if (fwrite("ZAOI", 1, 4, f) != 4) { printf("failed to write the IR header (disk full?)\n"); exit(-1); }
+    ir_write_int(f, 1, buf);
+    ir_write_int(f, g_entry_slot, buf);
+    ir_write_int(f, data_len, buf);
+    ir_write_int(f, code_slots, buf);
+    if (fwrite(g_data_base, 1, data_len, f) != data_len) { printf("failed to write the IR data section (disk full?)\n"); exit(-1); }
     k = 0;
-    while (k < 代码槽数) { 中间码_写整(f, 起始_全_代码段[k], 缓冲); ++k; }
-    free(缓冲);
-    if (fclose(f)) { printf("警告: 关闭中间码文件失败 %s\n", 名); }
+    while (k < code_slots) { ir_write_int(f, g_code_base[k], buf); ++k; }
+    free(buf);
+    if (fclose(f)) { printf("warning: failed to close the IR file %s\n", nm); }
 }
-/* 后端SDK: 独立加载 .zir 为自持模块, 不触碰前端全局缓冲。进程级后端驱动经此入口 */
-struct 目标模块结构 *加载模块(char *名)
+
+struct target_mod_t *load_module(char *nm)
 {
     struct FILE *f;
-    struct 目标模块结构 *模块;
-    int 魔, 版本, k;
-    char *缓冲;
-    f = fopen(名, "rb");
-    if (!f) { printf("无法打开中间码文件 %s\n", 名); exit(-1); }
-    缓冲 = malloc(4);
-    魔 = 中间码_读整(f, 缓冲);
-    if (魔 != ('Z' | ('H' << 8) | ('I' << 16) | ('R' << 24)))
-    { printf("无效的中间码文件 %s\n", 名); exit(-1); }
-    版本 = 中间码_读整(f, 缓冲);
-    if (版本 != 1) { printf("不支持的中间码版本 %d\n", 版本); exit(-1); }
-    模块 = malloc(sizeof(struct 目标模块结构));
+    struct target_mod_t *mod;
+    int magic, version, k;
+    char *buf;
+    f = fopen(nm, "rb");
+    if (!f) { printf("cannot open the IR file %s\n", nm); exit(-1); }
+    buf = malloc(4);
+    magic = ir_read_int(f, buf);
+    if (magic != ('Z' | ('H' << 8) | ('I' << 16) | ('R' << 24)))
+    { printf("invalid IR file %s\n", nm); exit(-1); }
+    version = ir_read_int(f, buf);
+    if (version != 1) { printf("unsupported IR version %d\n", version); exit(-1); }
+    mod = malloc(sizeof(struct target_mod_t));
 
-    模块->入口槽 = 中间码_读整(f, 缓冲);
-    模块->数据长 = 中间码_读整(f, 缓冲);
-    模块->代码槽数 = 中间码_读整(f, 缓冲);
-    if (模块->数据长 < 0 || 模块->数据长 > 2147483646 || 模块->代码槽数 < 1 || 模块->代码槽数 > 2147483647 / sizeof(int))
-    { printf("中间码文件头非法 %s\n", 名); exit(-1); }
+    mod->entry_slot = ir_read_int(f, buf);
+    mod->data_len = ir_read_int(f, buf);
+    mod->code_slots = ir_read_int(f, buf);
+    if (mod->data_len < 0 || mod->data_len > 2147483646 || mod->code_slots < 1 || mod->code_slots > 2147483647 / sizeof(int))
+    { printf("invalid IR file header %s\n", nm); exit(-1); }
 
-    模块->数据 = malloc(模块->数据长 + 1);
-    模块->代码 = malloc(模块->代码槽数 * sizeof(int));
-    if (!模块->数据 || !模块->代码) { printf("中间码: 内存不足 %s\n", 名); exit(-1); }
+    mod->data = malloc(mod->data_len + 1);
+    mod->code = malloc(mod->code_slots * sizeof(int));
+    if (!mod->data || !mod->code) { printf("ir: out of memory %s\n", nm); exit(-1); }
 
-    if (fread(模块->数据, 1, 模块->数据长, f) != 模块->数据长)
-    { printf("中间码文件截断(数据段) %s\n", 名); exit(-1); }
+    if (fread(mod->data, 1, mod->data_len, f) != mod->data_len)
+    { printf("truncated IR file (data section) %s\n", nm); exit(-1); }
     k = 0;
-    while (k < 模块->代码槽数) { 模块->代码[k] = 中间码_读整(f, 缓冲); ++k; }
-    free(缓冲);
+    while (k < mod->code_slots) { mod->code[k] = ir_read_int(f, buf); ++k; }
+    free(buf);
     fclose(f);
-    if (模块->代码[0] != 0) { printf("中间码: 槽0必须为0\n"); exit(-1); }
-    return 模块;
+    if (mod->code[0] != 0) { printf("ir: slot 0 must be 0\n"); exit(-1); }
+    return mod;
 }
-void 加载中间码(char *名)
+void load_ir(char *nm)
 {
-    struct 目标模块结构 *模块;
-    模块 = 加载模块(名);
-    if (模块->数据长 >= 源码缓冲区大小 || 模块->代码槽数 >= 源码缓冲区大小 / 4)
-    { printf("中间码文件过大 %s (数据长=%d 代码槽数=%d)\n", 名, 模块->数据长, 模块->代码槽数); exit(-1); }
-    memcpy(起始_全_数据段, 模块->数据, 模块->数据长);
-    memcpy(起始_全_代码段, 模块->代码, 模块->代码槽数 * sizeof(int));
-    全_入口槽 = 模块->入口槽;
-    全_数据段 = (char *)((int)起始_全_数据段 + 模块->数据长);
-    全_代码段 = 起始_全_代码段 + (模块->代码槽数 - 1);
-    free(模块->代码);
-    free(模块->数据);
-    free(模块);
+    struct target_mod_t *mod;
+    mod = load_module(nm);
+    if (mod->data_len >= src_buf_size || mod->code_slots >= src_buf_size / 4)
+    { printf("IR file too large %s (data len=%d code slots=%d)\n", nm, mod->data_len, mod->code_slots); exit(-1); }
+    memcpy(g_data_base, mod->data, mod->data_len);
+    memcpy(g_code_base, mod->code, mod->code_slots * sizeof(int));
+    g_entry_slot = mod->entry_slot;
+    g_data = (char *)((int)g_data_base + mod->data_len);
+    g_code = g_code_base + (mod->code_slots - 1);
+    free(mod->code);
+    free(mod->data);
+    free(mod);
 }
 
-/* ===== 前端发射接口(SDK): 新前端经此层产出位置无关中间码, 不触碰内部缓冲 =====
-   契约: 跳转操作数=槽号(前向引用用 发射槽号 占位 + 回填槽 修补);
-   数据地址一律 发射参(载址, 发射数据(...)); 系统调用后必须紧跟 发射参(栈跳, 实参个数);
-   入口: 全_入口槽 = 函数首条指令槽号。产出即位置无关, 不要再调 中间码规范化 */
-int 发射槽号()
+int emit_slot()
 {
-    return ((int)全_代码段 - (int)起始_全_代码段) / sizeof(int);
+    return ((int)g_code - (int)g_code_base) / sizeof(int);
 }
-void 发射(int 码)
+void emit(int op)
 {
-    if (全_代码段 > 起始_全_代码段 + 源码缓冲区大小 / 4 - 1024) { printf("中间码: 代码段缓冲区不足\n"); exit(-1); }
-    *++全_代码段 = 码;
+    if (g_code > g_code_base + src_buf_size / 4 - 1024) { printf("ir: code section buffer overflow\n"); exit(-1); }
+    *++g_code = op;
 }
-void 发射参(int 码, int 参)
+void emit_arg(int op, int arg)
 {
-    发射(码);
-    *++全_代码段 = 参;
+    emit(op);
+    *++g_code = arg;
 }
-int 发射数据(char *字节, int 长)
+int emit_data(char *byte, int len)
 {
-    int 偏移, k;
-    if ((int)全_数据段 + 长 + sizeof(int) > (int)起始_全_数据段 + 源码缓冲区大小) { printf("中间码: 数据段缓冲区不足\n"); exit(-1); }
-    偏移 = (int)全_数据段 - (int)起始_全_数据段;
+    int offset, k;
+    if ((int)g_data + len + sizeof(int) > (int)g_data_base + src_buf_size) { printf("ir: data section buffer overflow\n"); exit(-1); }
+    offset = (int)g_data - (int)g_data_base;
     k = 0;
-    while (k < 长) { *全_数据段++ = 字节[k]; ++k; }
-    全_数据段 = (char *)(((int)全_数据段 + sizeof(int) - 1) & -sizeof(int));
-    return 偏移;
+    while (k < len) { *g_data++ = byte[k]; ++k; }
+    g_data = (char *)(((int)g_data + sizeof(int) - 1) & -sizeof(int));
+    return offset;
 }
-void 回填槽(int 槽, int 值)
+void backfill_slot(int sl, int val)
 {
-    if (槽 < 0 || 槽 > 发射槽号()) { printf("回填槽: 槽号越界 %d\n", 槽); exit(-1); }
-    起始_全_代码段[槽] = 值;
+    if (sl < 0 || sl > emit_slot()) { printf("backfill slot: slot index out of range %d\n", sl); exit(-1); }
+    g_code_base[sl] = val;
 }
 
-
-/* 契约守门: 任何来源(本编译器/外部前端)的中间码进后端前必须通过。
-   任何后端入口可假设模块已通过本校验(操作码合法/操作数齐全/跳转落在指令边界) */
-void 校验中间码(struct 目标模块结构 *模块)
+void verify_ir(struct target_mod_t *mod)
 {
-    int i, 码, 参, 总槽, 应参, *边界;
-    总槽 = 模块->代码槽数;
-    if (模块->代码[0] != 0)
-    { printf("中间码: 槽0必须为0\n"); exit(-1); }
-    if (模块->入口槽 < 1 || 模块->入口槽 >= 总槽)
-    { printf("中间码: 入口槽越界 %d\n", 模块->入口槽); exit(-1); }
-    边界 = malloc(总槽 * sizeof(int));if (!边界) { printf("中间码: 内存不足(指令边界表)\n"); exit(-1); }
-    memset(边界, 0, 总槽 * sizeof(int));
+    int i, op, arg, total_slots, got_argc, *bound;
+    total_slots = mod->code_slots;
+    if (mod->code[0] != 0)
+    { printf("ir: slot 0 must be 0\n"); exit(-1); }
+    if (mod->entry_slot < 1 || mod->entry_slot >= total_slots)
+    { printf("ir: entry slot out of range %d\n", mod->entry_slot); exit(-1); }
+    bound = malloc(total_slots * sizeof(int));if (!bound) { printf("ir: out of memory (instruction boundary table)\n"); exit(-1); }
+    memset(bound, 0, total_slots * sizeof(int));
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
     {
-            码 = 模块->代码[i];
-    if (码 < 载局 || 码 > 跳累)
-    { printf("中间码: 槽%d 未知操作码 %d\n", i, 码); exit(-1); }
-    边界[i] = 1;
-    if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳 || 码 == 载函)
+            op = mod->code[i];
+    if (op < ld_local || op > jmp_acc)
+    { printf("ir: slot %d has unknown opcode %d\n", i, op); exit(-1); }
+    bound[i] = 1;
+    if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz || op == ld_fn)
     {
-        if (i + 1 >= 总槽) { printf("中间码: 槽%d 跳转缺少操作数\n", i); exit(-1); }
-        参 = 模块->代码[i + 1];
-        if (参 < 1 || 参 >= 总槽) { printf("中间码: 槽%d 跳转目标越界 %d\n", i, 参); exit(-1); }
-        if (码 == 跳子 && i + 2 >= 总槽) { printf("中间码: 槽%d 跳子后缺少返回槽\n", i); exit(-1); }
+        if (i + 1 >= total_slots) { printf("ir: slot %d jump is missing an operand\n", i); exit(-1); }
+        arg = mod->code[i + 1];
+        if (arg < 1 || arg >= total_slots) { printf("ir: slot %d jump target out of range %d\n", i, arg); exit(-1); }
+        if (op == jmp_sub && i + 2 >= total_slots) { printf("ir: slot %d call is missing a return slot\n", i); exit(-1); }
         i = i + 2;
     }
-    else if (码 == 载址)
+    else if (op == ld_addr)
     {
-        if (i + 1 >= 总槽) { printf("中间码: 槽%d 载址缺少操作数\n", i); exit(-1); }
-        参 = 模块->代码[i + 1];
-        if (参 < 0 || 参 >= 模块->数据长) { printf("中间码: 槽%d 数据偏移越界 %d\n", i, 参); exit(-1); }
+        if (i + 1 >= total_slots) { printf("ir: slot %d load-address is missing an operand\n", i); exit(-1); }
+        arg = mod->code[i + 1];
+        if (arg < 0 || arg >= mod->data_len) { printf("ir: slot %d data offset out of range %d\n", i, arg); exit(-1); }
         i = i + 2;
     }
-    else if (码 == 跳累)
+    else if (op == jmp_acc)
     {
-        if (i + 1 >= 总槽) { printf("中间码: 槽%d 跳累缺少操作数\n", i); exit(-1); }
-        参 = 模块->代码[i + 1];
-        if (参 < 0 || 参 > 255) { printf("中间码: 槽%d 跳累参数个数 %d 不合法\n", i, 参); exit(-1); }
-        if (参 > 0 && (i + 3 >= 总槽 || 模块->代码[i + 2] != 栈跳 || 模块->代码[i + 3] != 参))
-        { printf("中间码: 槽%d 跳累后必须紧跟匹配参数个数的 栈跳\n", i); exit(-1); }
+        if (i + 1 >= total_slots) { printf("ir: slot %d jump-accumulator is missing an operand\n", i); exit(-1); }
+        arg = mod->code[i + 1];
+        if (arg < 0 || arg > 255) { printf("ir: slot %d jump-accumulator argument count %d is illegal\n", i, arg); exit(-1); }
+        if (arg > 0 && (i + 3 >= total_slots || mod->code[i + 2] != stack_skip || mod->code[i + 3] != arg))
+        { printf("ir: slot %d must be followed by a stack skip matching its argument count\n", i); exit(-1); }
         i = i + 2;
     }
-    else if (码 >= OPEN && 码 <= CLRS)
+    else if (op >= OPEN && op <= CLRS)
     {
-/* 公开契约: 系统调用后必须紧跟 栈跳, 操作数=实参个数(PRTF变参>=1) */
-        应参 = 全_系统参数数[码];
-        /* 零参系统函数: 前端不发射 栈跳, 允许无栈调整 */
-        if (!(应参 == 0 && (i + 1 >= 总槽 || 模块->代码[i + 1] != 栈跳)))
+        got_argc = g_sys_argc[op];
+        if (!(got_argc == 0 && (i + 1 >= total_slots || mod->code[i + 1] != stack_skip)))
         {
-        if (i + 2 >= 总槽 || 模块->代码[i + 1] != 栈跳)
-        { printf("中间码: 槽%d 系统调用后必须紧跟 栈跳\n", i); exit(-1); }
-        参 = 模块->代码[i + 2];
-        if ((应参 >= 0 && 参 != 应参) || (应参 < 0 && 参 < 1))
-        { printf("中间码: 槽%d 系统调用参数个数 %d 不合法\n", i, 参); exit(-1); }
+        if (i + 2 >= total_slots || mod->code[i + 1] != stack_skip)
+        { printf("ir: slot %d system call must be followed by a stack skip\n", i); exit(-1); }
+        arg = mod->code[i + 2];
+        if ((got_argc >= 0 && arg != got_argc) || (got_argc < 0 && arg < 1))
+        { printf("ir: slot %d system call with illegal argument count %d\n", i, arg); exit(-1); }
         }
         i = i + 1;
     }
-    else if (中间码槽宽(码) == 2)
+    else if (IR_SLOT_W(op) == 2)
     {
-        if (i + 1 >= 总槽) { printf("中间码: 槽%d 缺少操作数\n", i); exit(-1); }
+        if (i + 1 >= total_slots) { printf("ir: slot %d is missing an operand\n", i); exit(-1); }
         i = i + 2;
     }
     else { i = i + 1; }
     }
-    if (!边界[模块->入口槽])
-    { printf("中间码: 入口槽 %d 不在指令边界\n", 模块->入口槽); exit(-1); }
+    if (!bound[mod->entry_slot])
+    { printf("ir: entry slot %d is not on an instruction boundary\n", mod->entry_slot); exit(-1); }
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
     {
-            码 = 模块->代码[i];
-    if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳 || 码 == 载函)
+            op = mod->code[i];
+    if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz || op == ld_fn)
     {
-        if (!边界[模块->代码[i + 1]])
-        { printf("中间码: 槽%d 跳转目标 %d 不在指令边界\n", i, 模块->代码[i + 1]); exit(-1); }
+        if (!bound[mod->code[i + 1]])
+        { printf("ir: slot %d jump target %d is not on an instruction boundary\n", i, mod->code[i + 1]); exit(-1); }
         i = i + 2;
     }
-    else { i = i + 中间码槽宽(码); }
+    else { i = i + IR_SLOT_W(op); }
     }
-free(边界);
+free(bound);
 }
 
-
-/* 位置无关中间码转储 (-s): 槽号 助记符 [操作数] */
-void 打印中间码(struct 目标模块结构 *模块)
+void print_ir(struct target_mod_t *mod)
 {
-    int i, 码;
+    int i, op;
     i = 1;
-    while (i < 模块->代码槽数)
+    while (i < mod->code_slots)
     {
-        码 = 模块->代码[i];
-        printf("%d: %s", i, 全_操作码[码]);
-        if (中间码槽宽(码) == 2) { printf(" %d\n", 模块->代码[i + 1]); i = i + 2; }
+        op = mod->code[i];
+        printf("%d: %s", i, g_opname[op]);
+        if (IR_SLOT_W(op) == 2) { printf(" %d\n", mod->code[i + 1]); i = i + 2; }
         else { printf("\n"); i = i + 1; }
     }
 }
 
-
-/* 打包位置无关中间码为后端唯一输入 */
-struct 目标模块结构 *生成目标模块()
+struct target_mod_t *gen_module()
 {
-    struct 目标模块结构 *模块;
-    模块 = malloc(sizeof(struct 目标模块结构));
-    模块->代码 = 起始_全_代码段;
-    模块->代码槽数 = ((int)全_代码段 - (int)起始_全_代码段) / sizeof(int) + 1;
-    模块->数据 = 起始_全_数据段;
-    模块->数据长 = (int)全_数据段 - (int)起始_全_数据段;
-    模块->入口槽 = 全_入口槽;
-    return 模块;
+    struct target_mod_t *mod;
+    mod = malloc(sizeof(struct target_mod_t));
+    mod->code = g_code_base;
+    mod->code_slots = ((int)g_code - (int)g_code_base) / sizeof(int) + 1;
+    mod->data = g_data_base;
+    mod->data_len = (int)g_data - (int)g_data_base;
+    mod->entry_slot = g_entry_slot;
+    return mod;
 }
 
-/* 虚拟机后端: 本地化 + 建栈 + 解释执行。代码与数据均复制, 模块全程只读 */
-int 运行虚拟机后端(struct 目标模块结构 *模块, char *输出名, int 参数量, char **参数组)
+int run_vm_backend(struct target_mod_t *mod, char *out_name, int arg_count, char **argv)
 {
-    struct 目标模块结构 *局部模块;
-    局部模块 = malloc(sizeof(struct 目标模块结构));
-    局部模块->代码 = malloc(模块->代码槽数 * sizeof(int));
-    memcpy(局部模块->代码, 模块->代码, 模块->代码槽数 * sizeof(int));
-    局部模块->代码槽数 = 模块->代码槽数;
+    struct target_mod_t *local_mod;
+    local_mod = malloc(sizeof(struct target_mod_t));
+    local_mod->code = malloc(mod->code_slots * sizeof(int));
+    memcpy(local_mod->code, mod->code, mod->code_slots * sizeof(int));
+    local_mod->code_slots = mod->code_slots;
 
-    局部模块->数据 = malloc(模块->数据长 + 1);
-    memcpy(局部模块->数据, 模块->数据, 模块->数据长);
-    局部模块->数据[模块->数据长] = 0;
-    局部模块->数据长 = 模块->数据长;
-    局部模块->入口槽 = 模块->入口槽;
-    中间码本地化(局部模块);
-    全_下条指令 = 局部模块->代码 + 局部模块->入口槽;
-    全_栈顶 = (int *)((int)全_栈顶 + 源码缓冲区大小);
-    *--全_栈顶 = EXIT;                      // main 返回时经 EXIT 退出
-    *--全_栈顶 = 压栈;
-    全_栈顶备份 = 全_栈顶;
-    *--全_栈顶 = 参数量;
-    *--全_栈顶 = (int)参数组;
-    *--全_栈顶 = (int)全_栈顶备份;
-    return 运行();
+    local_mod->data = malloc(mod->data_len + 1);
+    memcpy(local_mod->data, mod->data, mod->data_len);
+    local_mod->data[mod->data_len] = 0;
+    local_mod->data_len = mod->data_len;
+    local_mod->entry_slot = mod->entry_slot;
+    ir_localize(local_mod);
+    g_next_ins = local_mod->code + local_mod->entry_slot;
+    g_stack_top = (int *)((int)g_stack_top + src_buf_size);
+    *--g_stack_top = EXIT;
+    *--g_stack_top = op_push;
+    g_stack_top_bak = g_stack_top;
+    *--g_stack_top = arg_count;
+    *--g_stack_top = (int)argv;
+    *--g_stack_top = (int)g_stack_top_bak;
+    return run();
 }
 
-/* PE 后端: 导入名表是后端私有 ABI 映射, 操作码编号才是公共契约 */
-int 运行PE后端(struct 目标模块结构 *模块, char *输出名, int 参数量, char **参数组)
+int run_pe_backend(struct target_mod_t *mod, char *out_name, int arg_count, char **argv)
 {
-    初始化链接系统函数名();
-    return 链接生成PE(模块, 输出名);
+    init_lk_sys_names();
+    return lk_gen_pe(mod, out_name);
 }
 
-/* ===== C 后端: 把位置无关中间码翻译回 C 源码, 交给任意平台 C 编译器 =====
-   只读消费 目标模块结构。生成物须以 32 位编译(int 与指针等宽): gcc -m32 */
-void C_写串(struct FILE *f, char *s)
+void cw_str(struct FILE *f, char *s)
 {
-    int 长;
-    长 = strlen(s);
-    if (fwrite(s, 1, 长, f) != 长) { printf("C后端: 写入输出文件失败(磁盘已满?)\n"); exit(-1); }
+    int len;
+    len = strlen(s);
+    if (fwrite(s, 1, len, f) != len) { printf("c backend: failed to write the output file (disk full?)\n"); exit(-1); }
 }
-/* 负数按负域取位, 规避 INT_MIN 取反溢出; 复用 C_数缓冲 消除逐位 malloc */
-void C_写整(struct FILE *f, int v)
+
+void cw_int(struct FILE *f, int v)
 {
-    int 位;
-    位 = v % 10;
-    if (位 < 0) 位 = -位;
+    int bit;
+    bit = v % 10;
+    if (bit < 0) bit = -bit;
     if (v < 0)
     {
-        C_写串(f, "-");
-        if (v <= -10) C_写整(f, -(v / 10));
+        cw_str(f, "-");
+        if (v <= -10) cw_int(f, -(v / 10));
     }
-    else if (v >= 10) C_写整(f, v / 10);
-    C_数缓冲[0] = '0' + 位;
-    C_数缓冲[1] = 0;
-    fwrite(C_数缓冲, 1, 1, f);
+    else if (v >= 10) cw_int(f, v / 10);
+    cw_num_buf[0] = '0' + bit;
+    cw_num_buf[1] = 0;
+    fwrite(cw_num_buf, 1, 1, f);
 }
-void C_写参(struct FILE *f, int n, int k)
+void cw_arg(struct FILE *f, int n, int k)
 {
-    C_写串(f, "zhan[sp + ");
-    C_写整(f, n - 1 - k);
-    C_写串(f, "]");
+    cw_str(f, "zhan[sp + ");
+    cw_int(f, n - 1 - k);
+    cw_str(f, "]");
 }
-int 运行C后端(struct 目标模块结构 *模块, char *输出名, int 参数量, char **参数组)
+int run_c_backend(struct target_mod_t *mod, char *out_name, int arg_count, char **argv)
 {
     struct FILE *f;
-    int i, 码, 参, 总槽, k, n;
-    char *标记, *已问;
-    总槽 = 模块->代码槽数;
-    f = fopen(输出名, "wb");
-    if (!f) { printf("无法创建C文件 %s\n", 输出名); return -1; }
-    C_数缓冲 = malloc(2);
-    标记 = malloc(总槽);
-    已问 = malloc(总槽);
-    if (!C_数缓冲 || !标记 || !已问) { printf("C后端: 内存不足\n"); exit(-1); }
-    memset(标记, 0, 总槽);
-    memset(已问, 0, 总槽);
-    标记[模块->入口槽] = 1;
+    int i, op, arg, total_slots, k, n;
+    char *mark, *asked;
+    total_slots = mod->code_slots;
+    f = fopen(out_name, "wb");
+    if (!f) { printf("cannot create the C file %s\n", out_name); return -1; }
+    cw_num_buf = malloc(2);
+    mark = malloc(total_slots);
+    asked = malloc(total_slots);
+    if (!cw_num_buf || !mark || !asked) { printf("c backend: out of memory\n"); exit(-1); }
+    memset(mark, 0, total_slots);
+    memset(asked, 0, total_slots);
+    mark[mod->entry_slot] = 1;
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
     {
-        码 = 模块->代码[i];
-        if (码 == 任跳 || 码 == 跳子 || 码 == 零跳 || 码 == 非零跳) { 标记[模块->代码[i + 1]] = 1; if (码 == 跳子) 标记[i + 2] = 1; i = i + 2; }
-        else if (码 == 载函) { 标记[模块->代码[i + 1]] = 1; i = i + 2; }
-        else if (码 == 跳累) { 标记[i + 2] = 1; i = i + 2; }
-        else { i = i + 中间码槽宽(码); }
+        op = mod->code[i];
+        if (op == jmp || op == jmp_sub || op == jmp_zero || op == jmp_nz) { mark[mod->code[i + 1]] = 1; if (op == jmp_sub) mark[i + 2] = 1; i = i + 2; }
+        else if (op == ld_fn) { mark[mod->code[i + 1]] = 1; i = i + 2; }
+        else if (op == jmp_acc) { mark[i + 2] = 1; i = i + 2; }
+        else { i = i + IR_SLOT_W(op); }
     }
 
-    C_写串(f, "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <fcntl.h>\n#ifdef _MSC_VER\n#include <io.h>\n#endif\n");
+    cw_str(f, "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <fcntl.h>\n#ifdef _MSC_VER\n#include <io.h>\n#endif\n");
 
-
-    C_写串(f, "static char shuju["); C_写整(f, 模块->数据长 + 1); C_写串(f, "] = {");
+    cw_str(f, "static char shuju["); cw_int(f, mod->data_len + 1); cw_str(f, "] = {");
     k = 0;
-    while (k < 模块->数据长) { C_写整(f, 模块->数据[k] & 255); C_写串(f, ","); ++k; }
-    C_写串(f, "0};\nstatic int zhan["); C_写整(f, 虚拟机栈槽数); C_写串(f, "];\nstatic int acc;\n");
-    C_写串(f, "int main(int argc, char **argv)\n{\nint sp, fp, ret, tmp;\n");
-    C_写串(f, "sp = "); C_写整(f, 虚拟机栈槽数); C_写串(f, ";\nfp = 0;\nzhan[--sp] = argc;\nzhan[--sp] = (int)argv;\nzhan[--sp] = 0;\n");
-    C_写串(f, "goto L"); C_写整(f, 模块->入口槽); C_写串(f, ";\n");
+    while (k < mod->data_len) { cw_int(f, mod->data[k] & 255); cw_str(f, ","); ++k; }
+    cw_str(f, "0};\nstatic int zhan["); cw_int(f, VM_SLOTS); cw_str(f, "];\nstatic int acc;\n");
+    cw_str(f, "int main(int argc, char **argv)\n{\nint sp, fp, ret, tmp;\n");
+    cw_str(f, "sp = "); cw_int(f, VM_SLOTS); cw_str(f, ";\nfp = 0;\nzhan[--sp] = argc;\nzhan[--sp] = (int)argv;\nzhan[--sp] = 0;\n");
+    cw_str(f, "goto L"); cw_int(f, mod->entry_slot); cw_str(f, ";\n");
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
     {
-        码 = 模块->代码[i];
-        if (标记[i]) { C_写串(f, "L"); C_写整(f, i); C_写串(f, ":;\n"); }
-        if (码 >= OPEN && 码 <= CLRS)
+        op = mod->code[i];
+        if (mark[i]) { cw_str(f, "L"); cw_int(f, i); cw_str(f, ":;\n"); }
+        if (op >= OPEN && op <= CLRS)
         {
-            n = 模块->代码[i + 2];
-            switch (码)
+            n = mod->code[i + 2];
+            switch (op)
             {
-                case OPEN: C_写串(f, "acc = open((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case READ: C_写串(f, "acc = read("); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case CREA: C_写串(f, "acc = creat((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case WRIT: C_写串(f, "acc = write("); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case LSEE: C_写串(f, "acc = lseek("); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case CLOS: C_写串(f, "acc = close("); C_写参(f, n, 0); C_写串(f, ");\n"); break;
-                case FOPE: C_写串(f, "acc = (int)fopen((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ");\n"); break;
+                case OPEN: cw_str(f, "acc = open((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case READ: cw_str(f, "acc = read("); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case CREA: cw_str(f, "acc = creat((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case WRIT: cw_str(f, "acc = write("); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case LSEE: cw_str(f, "acc = lseek("); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case CLOS: cw_str(f, "acc = close("); cw_arg(f, n, 0); cw_str(f, ");\n"); break;
+                case FOPE: cw_str(f, "acc = (int)fopen((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
 
-                case FWRI: C_写串(f, "acc = fwrite((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ", (FILE*)"); C_写参(f, n, 3); C_写串(f, ");\n"); break;
-                case FREA: C_写串(f, "acc = fread((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ", (FILE*)"); C_写参(f, n, 3); C_写串(f, ");\n"); break;
+                case FWRI: cw_str(f, "acc = fwrite((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ", (FILE*)"); cw_arg(f, n, 3); cw_str(f, ");\n"); break;
+                case FREA: cw_str(f, "acc = fread((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ", (FILE*)"); cw_arg(f, n, 3); cw_str(f, ");\n"); break;
 
-                case FCLO: C_写串(f, "acc = fclose((FILE*)"); C_写参(f, n, 0); C_写串(f, ");\n"); break;
-                case STRL: C_写串(f, "acc = strlen((char*)"); C_写参(f, n, 0); C_写串(f, ");\n"); break;
+                case FCLO: cw_str(f, "acc = fclose((FILE*)"); cw_arg(f, n, 0); cw_str(f, ");\n"); break;
+                case STRL: cw_str(f, "acc = strlen((char*)"); cw_arg(f, n, 0); cw_str(f, ");\n"); break;
                 case PRTF:
-                C_写串(f, "acc = printf((char*)"); C_写参(f, n, 0);
+                cw_str(f, "acc = printf((char*)"); cw_arg(f, n, 0);
                 k = 1;
-                while (k < n) { C_写串(f, ", "); C_写参(f, n, k); ++k; }
-                C_写串(f, ");\n");
+                while (k < n) { cw_str(f, ", "); cw_arg(f, n, k); ++k; }
+                cw_str(f, ");\n");
                 break;
-                case MALC: C_写串(f, "acc = (int)malloc("); C_写参(f, n, 0); C_写串(f, ");\n"); break;
-                case MSET: C_写串(f, "acc = (int)memset((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case MCMP: C_写串(f, "acc = memcmp((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case REAL: C_写串(f, "acc = (int)realloc((void*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case FREE: C_写串(f, "free((void*)"); C_写参(f, n, 0); C_写串(f, ");\nacc = 0;\n"); break;
-                case MCPY: C_写串(f, "acc = (int)memcpy((void*)"); C_写参(f, n, 0); C_写串(f, ", (void*)"); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case SCPY: C_写串(f, "acc = (int)strcpy((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case SNCP: C_写串(f, "acc = (int)strncpy((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case SCMP: C_写串(f, "acc = strcmp((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case SNCM: C_写串(f, "acc = strncmp((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ", "); C_写参(f, n, 2); C_写串(f, ");\n"); break;
-                case SCAT: C_写串(f, "acc = (int)strcat((char*)"); C_写参(f, n, 0); C_写串(f, ", (char*)"); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case SRCH: C_写串(f, "acc = (int)strrchr((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case SCHR: C_写串(f, "acc = (int)strchr((char*)"); C_写参(f, n, 0); C_写串(f, ", "); C_写参(f, n, 1); C_写串(f, ");\n"); break;
-                case SDUP: C_写串(f, "acc = (int)strdup((char*)"); C_写参(f, n, 0); C_写串(f, ");\n"); break;
-                case EXIT: C_写串(f, "exit("); C_写参(f, n, 0); C_写串(f, ");\n"); break;
+                case MALC: cw_str(f, "acc = (int)malloc("); cw_arg(f, n, 0); cw_str(f, ");\n"); break;
+                case MSET: cw_str(f, "acc = (int)memset((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case MCMP: cw_str(f, "acc = memcmp((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case REAL: cw_str(f, "acc = (int)realloc((void*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case FREE: cw_str(f, "free((void*)"); cw_arg(f, n, 0); cw_str(f, ");\nacc = 0;\n"); break;
+                case MCPY: cw_str(f, "acc = (int)memcpy((void*)"); cw_arg(f, n, 0); cw_str(f, ", (void*)"); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case SCPY: cw_str(f, "acc = (int)strcpy((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case SNCP: cw_str(f, "acc = (int)strncpy((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case SCMP: cw_str(f, "acc = strcmp((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case SNCM: cw_str(f, "acc = strncmp((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ", "); cw_arg(f, n, 2); cw_str(f, ");\n"); break;
+                case SCAT: cw_str(f, "acc = (int)strcat((char*)"); cw_arg(f, n, 0); cw_str(f, ", (char*)"); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case SRCH: cw_str(f, "acc = (int)strrchr((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case SCHR: cw_str(f, "acc = (int)strchr((char*)"); cw_arg(f, n, 0); cw_str(f, ", "); cw_arg(f, n, 1); cw_str(f, ");\n"); break;
+                case SDUP: cw_str(f, "acc = (int)strdup((char*)"); cw_arg(f, n, 0); cw_str(f, ");\n"); break;
+                case EXIT: cw_str(f, "exit("); cw_arg(f, n, 0); cw_str(f, ");\n"); break;
             }
             i = i + 1;
         }
         else
         {
-            switch (码)
+            switch (op)
             {
-                case 载局: C_写串(f, "acc = (int)&zhan[fp + ("); C_写整(f, 模块->代码[i + 1]); C_写串(f, ")];\n"); i = i + 2; break;
-                case 载全: C_写串(f, "acc = "); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 载址: C_写串(f, "acc = (int)(shuju + "); C_写整(f, 模块->代码[i + 1]); C_写串(f, ");\n"); i = i + 2; break;
-                case 载函: C_写串(f, "acc = "); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 任跳: C_写串(f, "goto L"); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 跳子: C_写串(f, "zhan[--sp] = "); C_写整(f, i + 2); C_写串(f, ";\ngoto L"); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 跳累: C_写串(f, "zhan[--sp] = "); C_写整(f, i + 2); C_写串(f, ";\nret = acc;\ngoto jianjie;\n"); i = i + 2; break;
-                case 零跳: C_写串(f, "if (!acc) goto L"); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 非零跳: C_写串(f, "if (acc) goto L"); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 入子: C_写串(f, "zhan[--sp] = fp;\nfp = sp;\nsp = sp - "); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 栈跳: C_写串(f, "sp = sp + "); C_写整(f, 模块->代码[i + 1]); C_写串(f, ";\n"); i = i + 2; break;
-                case 出子: C_写串(f, "sp = fp;\nfp = zhan[sp++];\nret = zhan[sp++];\ngoto fenfa;\n"); i = i + 1; break;
-                case 载整: case 载32: case 载64: C_写串(f, "acc = *(int*)acc;\n"); i = i + 1; break;
-                case 载8: C_写串(f, "acc = *(unsigned char*)acc;\n"); i = i + 1; break;
-                case 载16: C_写串(f, "acc = *(unsigned short*)acc;\n"); i = i + 1; break;
-                case 载符: C_写串(f, "acc = *(char*)acc;\n"); i = i + 1; break;
-                case 存整: case 存32: C_写串(f, "*(int*)zhan[sp++] = acc;\n"); i = i + 1; break;
-                case 存8: C_写串(f, "*(unsigned char*)zhan[sp++] = acc;\n"); i = i + 1; break;
-                case 存16: C_写串(f, "*(unsigned short*)zhan[sp++] = acc;\n"); i = i + 1; break;
-                case 存64: C_写串(f, "*(long long*)zhan[sp++] = acc;\n"); i = i + 1; break;
-                case 存符: C_写串(f, "tmp = zhan[sp++];\n*(char*)tmp = acc;\nacc = *(char*)tmp;\n"); i = i + 1; break;
-                case 压栈: C_写串(f, "zhan[--sp] = acc;\n"); i = i + 1; break;
-                case 位或: C_写串(f, "acc = zhan[sp++] | acc;\n"); i = i + 1; break;
-                case 异或: C_写串(f, "acc = zhan[sp++] ^ acc;\n"); i = i + 1; break;
-                case 位与: C_写串(f, "acc = zhan[sp++] & acc;\n"); i = i + 1; break;
-                case 等于: C_写串(f, "acc = zhan[sp++] == acc;\n"); i = i + 1; break;
-                case 不等: C_写串(f, "acc = zhan[sp++] != acc;\n"); i = i + 1; break;
-                case 小于: C_写串(f, "acc = zhan[sp++] < acc;\n"); i = i + 1; break;
-                case 大于: C_写串(f, "acc = zhan[sp++] > acc;\n"); i = i + 1; break;
-                case 小等: C_写串(f, "acc = zhan[sp++] <= acc;\n"); i = i + 1; break;
-                case 大等: C_写串(f, "acc = zhan[sp++] >= acc;\n"); i = i + 1; break;
-                case 左移: C_写串(f, "acc = zhan[sp++] << acc;\n"); i = i + 1; break;
-                case 右移: C_写串(f, "acc = zhan[sp++] >> acc;\n"); i = i + 1; break;
-                case 相加: C_写串(f, "acc = zhan[sp++] + acc;\n"); i = i + 1; break;
-                case 相减: C_写串(f, "acc = zhan[sp++] - acc;\n"); i = i + 1; break;
-                case 相乘: C_写串(f, "acc = zhan[sp++] * acc;\n"); i = i + 1; break;
-                case 相除: C_写串(f, "acc = zhan[sp++] / acc;\n"); i = i + 1; break;
-                case 取模: C_写串(f, "acc = zhan[sp++] % acc;\n"); i = i + 1; break;
-                default: printf("C后端: 槽%d 未知操作码 %d\n", i, 码); free(标记); free(已问); free(C_数缓冲); fclose(f); return -1;
+                case ld_local: cw_str(f, "acc = (int)&zhan[fp + ("); cw_int(f, mod->code[i + 1]); cw_str(f, ")];\n"); i = i + 2; break;
+                case ld_all: cw_str(f, "acc = "); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case ld_addr: cw_str(f, "acc = (int)(shuju + "); cw_int(f, mod->code[i + 1]); cw_str(f, ");\n"); i = i + 2; break;
+                case ld_fn: cw_str(f, "acc = "); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case jmp: cw_str(f, "goto L"); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case jmp_sub: cw_str(f, "zhan[--sp] = "); cw_int(f, i + 2); cw_str(f, ";\ngoto L"); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case jmp_acc: cw_str(f, "zhan[--sp] = "); cw_int(f, i + 2); cw_str(f, ";\nret = acc;\ngoto jianjie;\n"); i = i + 2; break;
+                case jmp_zero: cw_str(f, "if (!acc) goto L"); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case jmp_nz: cw_str(f, "if (acc) goto L"); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case enter_sub: cw_str(f, "zhan[--sp] = fp;\nfp = sp;\nsp = sp - "); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case stack_skip: cw_str(f, "sp = sp + "); cw_int(f, mod->code[i + 1]); cw_str(f, ";\n"); i = i + 2; break;
+                case exit_sub: cw_str(f, "sp = fp;\nfp = zhan[sp++];\nret = zhan[sp++];\ngoto fenfa;\n"); i = i + 1; break;
+                case ld_int: case ld32: case ld64: cw_str(f, "acc = *(int*)acc;\n"); i = i + 1; break;
+                case ld8: cw_str(f, "acc = *(unsigned char*)acc;\n"); i = i + 1; break;
+                case ld16: cw_str(f, "acc = *(unsigned short*)acc;\n"); i = i + 1; break;
+                case ld_ch: cw_str(f, "acc = *(char*)acc;\n"); i = i + 1; break;
+                case st_int: case st32: cw_str(f, "*(int*)zhan[sp++] = acc;\n"); i = i + 1; break;
+                case st8: cw_str(f, "*(unsigned char*)zhan[sp++] = acc;\n"); i = i + 1; break;
+                case st16: cw_str(f, "*(unsigned short*)zhan[sp++] = acc;\n"); i = i + 1; break;
+                case st64: cw_str(f, "*(long long*)zhan[sp++] = acc;\n"); i = i + 1; break;
+                case st_ch: cw_str(f, "tmp = zhan[sp++];\n*(char*)tmp = acc;\nacc = *(char*)tmp;\n"); i = i + 1; break;
+                case op_push: cw_str(f, "zhan[--sp] = acc;\n"); i = i + 1; break;
+                case op_bor: cw_str(f, "acc = zhan[sp++] | acc;\n"); i = i + 1; break;
+                case op_bxor: cw_str(f, "acc = zhan[sp++] ^ acc;\n"); i = i + 1; break;
+                case op_band: cw_str(f, "acc = zhan[sp++] & acc;\n"); i = i + 1; break;
+                case op_eq: cw_str(f, "acc = zhan[sp++] == acc;\n"); i = i + 1; break;
+                case op_ne: cw_str(f, "acc = zhan[sp++] != acc;\n"); i = i + 1; break;
+                case op_lt: cw_str(f, "acc = zhan[sp++] < acc;\n"); i = i + 1; break;
+                case op_gt: cw_str(f, "acc = zhan[sp++] > acc;\n"); i = i + 1; break;
+                case op_le: cw_str(f, "acc = zhan[sp++] <= acc;\n"); i = i + 1; break;
+                case op_ge: cw_str(f, "acc = zhan[sp++] >= acc;\n"); i = i + 1; break;
+                case op_shl: cw_str(f, "acc = zhan[sp++] << acc;\n"); i = i + 1; break;
+                case op_shr: cw_str(f, "acc = zhan[sp++] >> acc;\n"); i = i + 1; break;
+                case op_add: cw_str(f, "acc = zhan[sp++] + acc;\n"); i = i + 1; break;
+                case op_sub: cw_str(f, "acc = zhan[sp++] - acc;\n"); i = i + 1; break;
+                case op_mul: cw_str(f, "acc = zhan[sp++] * acc;\n"); i = i + 1; break;
+                case op_div: cw_str(f, "acc = zhan[sp++] / acc;\n"); i = i + 1; break;
+                case op_mod: cw_str(f, "acc = zhan[sp++] % acc;\n"); i = i + 1; break;
+                default: printf("c backend: slot %d has unknown opcode %d\n", i, op); free(mark); free(asked); free(cw_num_buf); fclose(f); return -1;
             }
         }
     }
-C_写串(f, "fenfa:\nswitch (ret)\n{\n");
+cw_str(f, "fenfa:\nswitch (ret)\n{\n");
 i = 1;
-while (i < 总槽)
+while (i < total_slots)
         {
-                码 = 模块->代码[i];
-        if (码 == 跳子 || 码 == 跳累)
+                op = mod->code[i];
+        if (op == jmp_sub || op == jmp_acc)
         {
-            参 = i + 2;
-            if (!已问[参])
+            arg = i + 2;
+            if (!asked[arg])
             {
-                已问[参] = 1;
-                C_写串(f, "case "); C_写整(f, 参); C_写串(f, ": goto L"); C_写整(f, 参); C_写串(f, ";\n");
+                asked[arg] = 1;
+                cw_str(f, "case "); cw_int(f, arg); cw_str(f, ": goto L"); cw_int(f, arg); cw_str(f, ";\n");
             }
             i = i + 2;
         }
-        else { i = i + 中间码槽宽(码); }
+        else { i = i + IR_SLOT_W(op); }
         }
-    C_写串(f, "default: return acc;\n}\n");
-    memset(已问, 0, 总槽);
-    C_写串(f, "jianjie:\nswitch (ret)\n{\n");
+    cw_str(f, "default: return acc;\n}\n");
+    memset(asked, 0, total_slots);
+    cw_str(f, "jianjie:\nswitch (ret)\n{\n");
     i = 1;
-    while (i < 总槽)
+    while (i < total_slots)
             {
-                    码 = 模块->代码[i];
-            if (码 == 载函)
+                    op = mod->code[i];
+            if (op == ld_fn)
             {
-                参 = 模块->代码[i + 1];
-                if (!已问[参])
+                arg = mod->code[i + 1];
+                if (!asked[arg])
                 {
-                    已问[参] = 1;
-                    C_写串(f, "case "); C_写整(f, 参); C_写串(f, ": goto L"); C_写整(f, 参); C_写串(f, ";\n");
+                    asked[arg] = 1;
+                    cw_str(f, "case "); cw_int(f, arg); cw_str(f, ": goto L"); cw_int(f, arg); cw_str(f, ";\n");
                 }
                 i = i + 2;
             }
-            else { i = i + 中间码槽宽(码); }
+            else { i = i + IR_SLOT_W(op); }
             }
-    C_写串(f, "default: return acc;\n}\n}\n");
+    cw_str(f, "default: return acc;\n}\n}\n");
     fclose(f);
-    free(标记);
-    free(已问);
-    free(C_数缓冲);
+    free(mark);
+    free(asked);
+    free(cw_num_buf);
     return 0;
 }
-/* ================= 中间码层结束 ================= */
-/* 共享元数据初始化: 操作码名称表 + 系统函数参数个数。
-   进程级后端驱动只需调用本函数, 无需分配前端缓冲。
-   注意: 本函数内的两次 malloc 必须保持先后顺序, 且由 编译初始化 在全部缓冲分配之后调用 */
-void 共享元数据初始化()
+
+void init_shared_meta()
 {
-    if (!(全_操作码 = malloc((跳累 + 1) * sizeof(char *)))) { printf("无法为操作码数组分配内存(malloc)\n"); exit(-1); }
-    /* 操作码名称表: 下标即操作码枚举值。 */
-    全_操作码[载局] = "载局"; 全_操作码[载全] = "载全"; 全_操作码[任跳] = "任跳"; 全_操作码[跳子] = "跳子";
-    全_操作码[零跳] = "零跳"; 全_操作码[非零跳] = "非零跳"; 全_操作码[入子] = "入子"; 全_操作码[栈跳] = "栈跳";
-    全_操作码[出子] = "出子"; 全_操作码[载整] = "载整"; 全_操作码[载8]  = "载8 "; 全_操作码[载16] = "载16";
-    全_操作码[载32] = "载32"; 全_操作码[载64] = "载64"; 全_操作码[载符] = "载符"; 全_操作码[存整] = "存整";
-    全_操作码[存8]  = "存8 "; 全_操作码[存16] = "存16"; 全_操作码[存32] = "存32"; 全_操作码[存64] = "存64";
-    全_操作码[存符] = "存符"; 全_操作码[压栈] = "压栈"; 全_操作码[位或] = "位或"; 全_操作码[异或] = "异或";
-    全_操作码[位与] = "位与"; 全_操作码[等于] = "等于"; 全_操作码[不等] = "不等"; 全_操作码[小于] = "小于";
-    全_操作码[大于] = "大于"; 全_操作码[小等] = "小等"; 全_操作码[大等] = "大等"; 全_操作码[左移] = "左移";
-    全_操作码[右移] = "右移"; 全_操作码[相加] = "相加"; 全_操作码[相减] = "相减"; 全_操作码[相乘] = "相乘";
-    全_操作码[相除] = "相除"; 全_操作码[取模] = "取模"; 全_操作码[OPEN] = "OPEN"; 全_操作码[READ] = "READ";
-    全_操作码[CREA] = "CREA"; 全_操作码[WRIT] = "WRIT"; 全_操作码[LSEE] = "LSEE"; 全_操作码[CLOS] = "CLOS";
-    全_操作码[FOPE] = "FOPE"; 全_操作码[FWRI] = "FWRI"; 全_操作码[FREA] = "FREA"; 全_操作码[FCLO] = "FCLO";
-    全_操作码[STRL] = "STRL"; 全_操作码[PRTF] = "PRTF"; 全_操作码[MALC] = "MALC"; 全_操作码[MSET] = "MSET";
-    全_操作码[MCMP] = "MCMP"; 全_操作码[REAL] = "REAL"; 全_操作码[FREE] = "FREE"; 全_操作码[MCPY] = "MCPY";
-    全_操作码[SCPY] = "SCPY"; 全_操作码[SNCP] = "SNCP"; 全_操作码[SCMP] = "SCMP"; 全_操作码[SNCM] = "SNCM";
-    全_操作码[SCAT] = "SCAT"; 全_操作码[SRCH] = "SRCH"; 全_操作码[SCHR] = "SCHR"; 全_操作码[SDUP] = "SDUP";
-    全_操作码[EXIT] = "EXIT"; 全_操作码[GETK] = "GETK"; 全_操作码[HBIT] = "HBIT"; 全_操作码[CLRS] = "CLRS"; 全_操作码[载址] = "载址";   全_操作码[载函] = "载函";  全_操作码[跳累] = "跳累";
-    /* 系统函数元数据: 参数个数只在此登记一次, 语义校验/中间码校验/各后端共用 */
-    全_系统参数数 = malloc((跳累 + 1) * sizeof(int));
-    memset(全_系统参数数, 0, (跳累 + 1) * sizeof(int));
-    全_系统参数数[OPEN] = 3; 全_系统参数数[READ] = 3; 全_系统参数数[CREA] = 2; 全_系统参数数[WRIT] = 3;
-    全_系统参数数[LSEE] = 3; 全_系统参数数[CLOS] = 1; 全_系统参数数[FOPE] = 2; 全_系统参数数[FWRI] = 4;
-    全_系统参数数[FREA] = 4; 全_系统参数数[FCLO] = 1; 全_系统参数数[STRL] = 1; 全_系统参数数[PRTF] = -1;
-    全_系统参数数[MALC] = 1; 全_系统参数数[MSET] = 3; 全_系统参数数[MCMP] = 3; 全_系统参数数[REAL] = 2;
-    全_系统参数数[FREE] = 1; 全_系统参数数[MCPY] = 3; 全_系统参数数[SCPY] = 2; 全_系统参数数[SNCP] = 3;
-    全_系统参数数[SCMP] = 2; 全_系统参数数[SNCM] = 3; 全_系统参数数[SCAT] = 2; 全_系统参数数[SRCH] = 2;
-    全_系统参数数[SCHR] = 2; 全_系统参数数[SDUP] = 1; 全_系统参数数[EXIT] = 1; 全_系统参数数[GETK] = 0; 全_系统参数数[HBIT] = 0; 全_系统参数数[CLRS] = 1;
+    if (!(g_opname = malloc((jmp_acc + 1) * sizeof(char *)))) { printf("cannot allocate the opcode array (malloc)\n"); exit(-1); }
+
+    g_opname[ld_local] = "LDLOC"; g_opname[ld_all] = "LDALL"; g_opname[jmp] = "Jmp"; g_opname[jmp_sub] = "Jsr";
+    g_opname[jmp_zero] = "Jz"; g_opname[jmp_nz] = "Jnz"; g_opname[enter_sub] = "Enter"; g_opname[stack_skip] = "Pop";
+    g_opname[exit_sub] = "Leave"; g_opname[ld_int] = "LDI"; g_opname[ld8]  = "LD8"; g_opname[ld16] = "LD16";
+    g_opname[ld32] = "LD32"; g_opname[ld64] = "LD64"; g_opname[ld_ch] = "LDCH"; g_opname[st_int] = "STI";
+    g_opname[st8]  = "ST8"; g_opname[st16] = "ST16"; g_opname[st32] = "ST32"; g_opname[st64] = "ST64";
+    g_opname[st_ch] = "STCH"; g_opname[op_push] = "Push"; g_opname[op_bor] = "Or"; g_opname[op_bxor] = "Xor";
+    g_opname[op_band] = "And"; g_opname[op_eq] = "Eq"; g_opname[op_ne] = "Ne"; g_opname[op_lt] = "Lt";
+    g_opname[op_gt] = "Gt"; g_opname[op_le] = "Le"; g_opname[op_ge] = "Ge"; g_opname[op_shl] = "Shl";
+    g_opname[op_shr] = "Shr"; g_opname[op_add] = "Add"; g_opname[op_sub] = "Sub"; g_opname[op_mul] = "Mul";
+    g_opname[op_div] = "Div"; g_opname[op_mod] = "Mod"; g_opname[OPEN] = "OPEN"; g_opname[READ] = "READ";
+    g_opname[CREA] = "CREA"; g_opname[WRIT] = "WRIT"; g_opname[LSEE] = "LSEE"; g_opname[CLOS] = "CLOS";
+    g_opname[FOPE] = "FOPE"; g_opname[FWRI] = "FWRI"; g_opname[FREA] = "FREA"; g_opname[FCLO] = "FCLO";
+    g_opname[STRL] = "STRL"; g_opname[PRTF] = "PRTF"; g_opname[MALC] = "MALC"; g_opname[MSET] = "MSET";
+    g_opname[MCMP] = "MCMP"; g_opname[REAL] = "REAL"; g_opname[FREE] = "FREE"; g_opname[MCPY] = "MCPY";
+    g_opname[SCPY] = "SCPY"; g_opname[SNCP] = "SNCP"; g_opname[SCMP] = "SCMP"; g_opname[SNCM] = "SNCM";
+    g_opname[SCAT] = "SCAT"; g_opname[SRCH] = "SRCH"; g_opname[SCHR] = "SCHR"; g_opname[SDUP] = "SDUP";
+    g_opname[EXIT] = "EXIT"; g_opname[GETK] = "GETK"; g_opname[HBIT] = "HBIT"; g_opname[CLRS] = "CLRS"; g_opname[ld_addr] = "LDA";   g_opname[ld_fn] = "LDFN";  g_opname[jmp_acc] = "JmpAcc";
+
+    g_sys_argc = malloc((jmp_acc + 1) * sizeof(int));
+    memset(g_sys_argc, 0, (jmp_acc + 1) * sizeof(int));
+    g_sys_argc[OPEN] = 3; g_sys_argc[READ] = 3; g_sys_argc[CREA] = 2; g_sys_argc[WRIT] = 3;
+    g_sys_argc[LSEE] = 3; g_sys_argc[CLOS] = 1; g_sys_argc[FOPE] = 2; g_sys_argc[FWRI] = 4;
+    g_sys_argc[FREA] = 4; g_sys_argc[FCLO] = 1; g_sys_argc[STRL] = 1; g_sys_argc[PRTF] = -1;
+    g_sys_argc[MALC] = 1; g_sys_argc[MSET] = 3; g_sys_argc[MCMP] = 3; g_sys_argc[REAL] = 2;
+    g_sys_argc[FREE] = 1; g_sys_argc[MCPY] = 3; g_sys_argc[SCPY] = 2; g_sys_argc[SNCP] = 3;
+    g_sys_argc[SCMP] = 2; g_sys_argc[SNCM] = 3; g_sys_argc[SCAT] = 2; g_sys_argc[SRCH] = 2;
+    g_sys_argc[SCHR] = 2; g_sys_argc[SDUP] = 1; g_sys_argc[EXIT] = 1; g_sys_argc[GETK] = 0; g_sys_argc[HBIT] = 0; g_sys_argc[CLRS] = 1;
 }
 
-void 编译初始化()
+void compiler_init()
 {
-    源码缓冲区大小 = 虚拟机栈槽数 * sizeof(int);
+    src_buf_size = VM_SLOTS * sizeof(int);
 
-    if (!(全_词元表尾 = 全_词元表 = malloc(源码缓冲区大小))) { printf("无法为符号表分配 (%d) 字节的内存(malloc)\n", 源码缓冲区大小); exit(-1); }
-    if (!(起始_全_代码段 = l_全_代码段 = 全_代码段 = malloc(源码缓冲区大小))) { printf("无法为代码段分配(%d) 字节的内存(malloc)\n", 源码缓冲区大小); exit(-1); }
-    if (!(起始_全_数据段 = 全_数据段 = malloc(源码缓冲区大小))) { printf("无法为数据段分配(%d) 字节的内存(malloc)\n", 源码缓冲区大小); exit(-1); }
-    if (!(全_栈顶 = malloc(源码缓冲区大小))) { printf("无法为栈分配(%d)字节的内存(malloc)\n", 源码缓冲区大小); exit(-1); }
-    if (!(全_数据类型大小 = malloc(数据类型_PTR * sizeof(int)))) { printf("无法为数据类型大小数组分配内存(malloc)\n"); exit(-1); }
-    if (!(全_结构体成员列表 = malloc(数据类型_PTR * sizeof(struct 结构体成员结构 *)))) { printf("无法为结构体成员的列表分配内存(malloc)\n"); exit(-1); }
-    if (!(全_当前单词字符串 = malloc(标识符最大长度))) { printf("无法为单词缓冲区分配内存(malloc)\n"); exit(-1); }
-    if (!(全_字符串缓冲 = malloc(源码缓冲区大小))) { printf("无法为字符串缓冲分配内存(malloc)\n"); exit(-1); }
-    if (!(全_类信息 = malloc(数据类型_PTR * sizeof(struct 类信息结构)))) { printf("无法为类信息数组分配内存(malloc)\n"); exit(-1); }
+    if (!(g_sym_tail = g_symtab = malloc(src_buf_size))) { printf("cannot allocate %d bytes for the symbol table (malloc)\n", src_buf_size); exit(-1); }
+    if (!(g_code_base = l_g_code = g_code = malloc(src_buf_size))) { printf("cannot allocate %d bytes for the code section (malloc)\n", src_buf_size); exit(-1); }
+    if (!(g_data_base = g_data = malloc(src_buf_size))) { printf("cannot allocate %d bytes for the data section (malloc)\n", src_buf_size); exit(-1); }
+    if (!(g_stack_top = malloc(src_buf_size))) { printf("cannot allocate %d bytes for the stack (malloc)\n", src_buf_size); exit(-1); }
+    if (!(g_dt_size = malloc(DT_PTR * sizeof(int)))) { printf("cannot allocate the type size array (malloc)\n"); exit(-1); }
+    if (!(g_member_list = malloc(DT_PTR * sizeof(struct member_t *)))) { printf("cannot allocate the struct member list (malloc)\n"); exit(-1); }
+    if (!(g_word_buf = malloc(IDENT_MAX))) { printf("cannot allocate the word buffer (malloc)\n"); exit(-1); }
+    if (!(g_str_buf = malloc(src_buf_size))) { printf("cannot allocate the string buffer (malloc)\n"); exit(-1); }
+    if (!(g_classes = malloc(DT_PTR * sizeof(struct class_t)))) { printf("cannot allocate the class info array (malloc)\n"); exit(-1); }
 
-    memset(全_当前单词字符串, 0, 标识符最大长度);
-    memset(全_词元表,0, 源码缓冲区大小);   memset(全_代码段,0, 源码缓冲区大小);  memset(全_数据段, 0, 源码缓冲区大小);
-    memset(全_数据类型大小,   0, 数据类型_PTR * sizeof(int));
-    memset(全_结构体成员列表, 0, 数据类型_PTR * sizeof(struct 结构体成员结构 *));
-    memset(全_类信息, 0, 数据类型_PTR * sizeof(struct 类信息结构));
+    memset(g_word_buf, 0, IDENT_MAX);
+    memset(g_symtab,0, src_buf_size);   memset(g_code,0, src_buf_size);  memset(g_data, 0, src_buf_size);
+    memset(g_dt_size,   0, DT_PTR * sizeof(int));
+    memset(g_member_list, 0, DT_PTR * sizeof(struct member_t *));
+    memset(g_classes, 0, DT_PTR * sizeof(struct class_t));
 
-    共享元数据初始化();
+    init_shared_meta();
 
 }
 
-/* 知前端私有初始化: 关键词/系统函数词元/入口符号/类型大小/AST根。
-   其他前端不需要也绝不调用此函数 */
-void 知前端初始化()
+void init_default_frontend()
 {
-    全_标签列表 = ((void *)0); 全_函数修补列表 = ((void *)0);
+    g_labels = ((void *)0); g_func_patches = ((void *)0);
 
-    词元表插入关键词(词元_break,"break");     词元表插入关键词(词元_跳出,"跳出");
-    词元表插入关键词(词元_case,"case");       词元表插入关键词(词元_分支,"分支");
-    词元表插入关键词(词元_char,"char");       词元表插入关键词(词元_字符,"字符");
-    词元表插入关键词(词元_uint8,"uint8_t");   词元表插入关键词(词元_无整8,"无整8");
-    词元表插入关键词(词元_uint16,"uint16_t"); 词元表插入关键词(词元_无整16,"无整16");
-    词元表插入关键词(词元_uint32,"uint32_t"); 词元表插入关键词(词元_无整32,"无整32");
-    词元表插入关键词(词元_uint64,"uint64_t"); 词元表插入关键词(词元_无整64,"无整64");
-    词元表插入关键词(词元_default,"default"); 词元表插入关键词(词元_默认,"默认");
-    词元表插入关键词(词元_else,"else");       词元表插入关键词(词元_否则,"否则");
-    词元表插入关键词(词元_enum,"enum");       词元表插入关键词(词元_枚举,"枚举");
-    词元表插入关键词(词元_if,"if");           词元表插入关键词(词元_如果,"如果");
-    词元表插入关键词(词元_int,"int");         词元表插入关键词(词元_整数,"整数");
-    词元表插入关键词(词元_return,"return");   词元表插入关键词(词元_返回,"返回");
-    词元表插入关键词(词元_sizeof,"sizeof");   词元表插入关键词(词元_取大小,"取大小");
-    词元表插入关键词(词元_struct,"struct");   词元表插入关键词(词元_结构,"结构");
-    词元表插入关键词(词元_class,"class");     词元表插入关键词(词元_类,"类");
-    词元表插入关键词(词元_extern,"extern");   词元表插入关键词(词元_继承,"继承");
-    词元表插入关键词(词元_new,"new");         词元表插入关键词(词元_新,"新");
-    词元表插入关键词(词元_switch,"switch");   词元表插入关键词(词元_选择,"选择");
-    词元表插入关键词(词元_goto,"goto");       词元表插入关键词(词元_跳转,"跳转");
-    词元表插入关键词(词元_while,"while");     词元表插入关键词(词元_当,"当");
-    词元表插入关键词(词元_char,"void");       词元表插入关键词(词元_char,"无");
+    sym_add_keyword(KW_BREAK,"break");
+    sym_add_keyword(KW_CASE,"case");
+    sym_add_keyword(KW_CHAR,"char");
+    sym_add_keyword(KW_UINT8,"uint8_t");
+    sym_add_keyword(KW_UINT16,"uint16_t");
+    sym_add_keyword(KW_UINT32,"uint32_t");
+    sym_add_keyword(KW_UINT64,"uint64_t");
+    sym_add_keyword(KW_DEFAULT,"default");
+    sym_add_keyword(KW_ELSE,"else");
+    sym_add_keyword(KW_ENUM,"enum");
+    sym_add_keyword(KW_IF,"if");
+    sym_add_keyword(KW_INT,"int");
+    sym_add_keyword(KW_RETURN,"return");
+    sym_add_keyword(KW_SIZEOF,"sizeof");
+    sym_add_keyword(KW_STRUCT,"struct");
+    sym_add_keyword(KW_CLASS,"class");
+    sym_add_keyword(KW_EXTERN,"extern");
+    sym_add_keyword(KW_NEW,"new");
+    sym_add_keyword(KW_SWITCH,"switch");
+    sym_add_keyword(KW_GOTO,"goto");
+    sym_add_keyword(KW_WHILE,"while");
+    sym_add_keyword(KW_CHAR,"void");
 
-    词元表插入系统函数(OPEN, "open");     词元表插入系统函数(READ, "read");   词元表插入系统函数(CREA, "creat");
-    词元表插入系统函数(WRIT, "write");    词元表插入系统函数(LSEE, "lseek");  词元表插入系统函数(CLOS, "close");
-    词元表插入系统函数(FOPE, "fopen");    词元表插入系统函数(FWRI, "fwrite"); 词元表插入系统函数(FREA, "fread");
-    词元表插入系统函数(FCLO, "fclose");   词元表插入系统函数(STRL, "strlen"); 词元表插入系统函数(PRTF, "printf");
-    词元表插入系统函数(MALC, "malloc");   词元表插入系统函数(MSET, "memset"); 词元表插入系统函数(MCMP, "memcmp");
-    词元表插入系统函数(REAL, "realloc");  词元表插入系统函数(FREE, "free");   词元表插入系统函数(MCPY, "memcpy");
-    词元表插入系统函数(SCPY, "strcpy");   词元表插入系统函数(SNCP, "strncpy");词元表插入系统函数(SCMP, "strcmp");
-    词元表插入系统函数(SNCM, "strncmp");  词元表插入系统函数(SCAT, "strcat"); 词元表插入系统函数(SRCH, "strrchr");
-    词元表插入系统函数(SCHR, "strchr");   词元表插入系统函数(SDUP, "strdup"); 词元表插入系统函数(EXIT, "exit");   词元表插入系统函数(GETK, "_getch");   词元表插入系统函数(HBIT, "_kbhit");  词元表插入系统函数(CLRS, "system");
+    sym_add_sysfunc(OPEN, "open");     sym_add_sysfunc(READ, "read");   sym_add_sysfunc(CREA, "creat");
+    sym_add_sysfunc(WRIT, "write");    sym_add_sysfunc(LSEE, "lseek");  sym_add_sysfunc(CLOS, "close");
+    sym_add_sysfunc(FOPE, "fopen");    sym_add_sysfunc(FWRI, "fwrite"); sym_add_sysfunc(FREA, "fread");
+    sym_add_sysfunc(FCLO, "fclose");   sym_add_sysfunc(STRL, "strlen"); sym_add_sysfunc(PRTF, "printf");
+    sym_add_sysfunc(MALC, "malloc");   sym_add_sysfunc(MSET, "memset"); sym_add_sysfunc(MCMP, "memcmp");
+    sym_add_sysfunc(REAL, "realloc");  sym_add_sysfunc(FREE, "free");   sym_add_sysfunc(MCPY, "memcpy");
+    sym_add_sysfunc(SCPY, "strcpy");   sym_add_sysfunc(SNCP, "strncpy");sym_add_sysfunc(SCMP, "strcmp");
+    sym_add_sysfunc(SNCM, "strncmp");  sym_add_sysfunc(SCAT, "strcat"); sym_add_sysfunc(SRCH, "strrchr");
+    sym_add_sysfunc(SCHR, "strchr");   sym_add_sysfunc(SDUP, "strdup"); sym_add_sysfunc(EXIT, "exit");   sym_add_sysfunc(GETK, "_getch");   sym_add_sysfunc(HBIT, "_kbhit");  sym_add_sysfunc(CLRS, "system");
 
-    词元表插入词元("main"); 单词main = 全_词元表尾;// 设置main函数在符号表位置，在解析函数的时候，main的地址会被修为在代码段的位置。
-    词元表插入词元("开始"); 单词开始 = 全_词元表尾;  // 设置开始函数在符号表位置，在解析函数的时候，“开始”的地址会被修为在代码段的位置。
-    词元表插入词元("本"); 单词本 = 全_词元表尾; // 方法隐含末位参数: 对象指针; 仅在方法作用域内绑定为局部
+    sym_add_token("main"); sym_main = g_sym_tail;
+    sym_add_token("start"); sym_start = g_sym_tail;
+    sym_add_token("self"); sym_self = g_sym_tail;
 
-    全_下个可用类型 = 0;
-    全_数据类型大小[全_下个可用类型++] = sizeof(char);
-    全_数据类型大小[全_下个可用类型++] = 1; /*无整8*/
-    全_数据类型大小[全_下个可用类型++] = 2; /*无整16*/
-    全_数据类型大小[全_下个可用类型++] = 4; /*无整32*/
-    全_数据类型大小[全_下个可用类型++] = 8; /*无整64*/
-    全_数据类型大小[全_下个可用类型++] = sizeof(int);
-    全_数据类型大小[全_下个可用类型++] = sizeof(int); /*函数: 函数指针与指针等宽*/
+    g_next_dt = 0;
+    g_dt_size[g_next_dt++] = sizeof(char);
+    g_dt_size[g_next_dt++] = 1;
+    g_dt_size[g_next_dt++] = 2;
+    g_dt_size[g_next_dt++] = 4;
+    g_dt_size[g_next_dt++] = 8;
+    g_dt_size[g_next_dt++] = sizeof(int);
+    g_dt_size[g_next_dt++] = sizeof(int);
 
-    全_语法树 = 创建语法树节点(节点_程序, "程序");
+    g_ast = node_new(ND_PROGRAM, "Program");
 }
 
-void 遍历词元表()
+void dump_symtab()
 {
-    struct 标识符结构 *单词; 单词 = 全_词元表;
-    while (单词 < 全_词元表尾){printf("编码：%d, 哈希值：%d, 字符串：%s\n", 单词->编码, 单词->哈希值, 单词->字符串);单词++;}
+    struct sym_t *sym; sym = g_symtab;
+    while (sym < g_sym_tail){printf("code %d, hash %d, string %s\n", sym->tok_id, sym->hash, sym->str);sym++;}
 }
-int 是中间码文件(char *名)
+int is_ir_file(char *nm)
 {
-    int 长;
+    int len;
     char c;
-    长 = strlen(名);
-    if (长 < 4 || 名[长 - 4] != '.') return 0;
-    c = 名[长 - 3]; if (c == 'Z') c = 'z';
+    len = strlen(nm);
+    if (len < 4 || nm[len - 4] != '.') return 0;
+    c = nm[len - 3]; if (c == 'Z') c = 'z';
     if (c != 'z') return 0;
-    c = 名[长 - 2]; if (c == 'I') c = 'i';
+    c = nm[len - 2]; if (c == 'I') c = 'i';
     if (c != 'i') return 0;
-    c = 名[长 - 1]; if (c == 'R') c = 'r';
+    c = nm[len - 1]; if (c == 'R') c = 'r';
     return c == 'r';
 }
 
-/* 知语言前端: 源码 → 位置无关中间码。成功返回0, 失败返回-1 */
-int 运行知前端(char *输入文件)
+int run_source_frontend(char *input_file)
 {
-    int 文件描述, 文件字节数;
-    知前端初始化();
-    if ((文件描述 = open(输入文件, 0, 0644)) < 0) { printf("无法打开文件(%s)\n", 输入文件); return -1; }
-    if (!(l_全_源码指针 = 全_源码指针 = malloc(源码缓冲区大小))) { printf("无法为源区域分配(%d)字节的内存\n", 源码缓冲区大小); return -1; }
-    if ((文件字节数 = read(文件描述, 全_源码指针, 源码缓冲区大小 - 1)) <= 0) { printf("read() 返回的字节数是 %d\n", 文件字节数); return -1; }
-    if (文件字节数 >= 源码缓冲区大小 - 1) { printf("源文件超过 %d 字节上限\n", 源码缓冲区大小 - 1); return -1; }
-    全_源码指针[文件字节数] = 0;
-    close(文件描述);
-    全_行号 = 1;
-    取下个单词();
-    解析程序();
-    if (全_打印语法树) 打印语法树(全_语法树, 0);
-    语义分析(全_语法树);
-    生成虚拟机指令(全_语法树);
-    释放语法树(全_语法树);
-    全_语法树 = ((void *)0);
-    free(l_全_源码指针);
-    l_全_源码指针 = 全_源码指针 = ((void *)0);
-    if (单词main->地址)
+    int fd, file_size;
+    init_default_frontend();
+    if ((fd = open(input_file, 0, 0644)) < 0) { printf("cannot open file (%s)\n", input_file); return -1; }
+    if (!(l_g_src_ptr = g_src_ptr = malloc(src_buf_size))) { printf("cannot allocate %d bytes for the source buffer\n", src_buf_size); return -1; }
+    if ((file_size = read(fd, g_src_ptr, src_buf_size - 1)) <= 0) { printf("read() returned %d bytes\n", file_size); return -1; }
+    if (file_size >= src_buf_size - 1) { printf("source file exceeds the %d byte limit\n", src_buf_size - 1); return -1; }
+    g_src_ptr[file_size] = 0;
+    close(fd);
+    g_line = 1;
+    lex_next();
+    parse_program();
+    if (g_print_ast) print_ast(g_ast, 0);
+    sem_analyze(g_ast);
+    gen_vm_code(g_ast);
+    free_ast(g_ast);
+    g_ast = ((void *)0);
+    free(l_g_src_ptr);
+    l_g_src_ptr = g_src_ptr = ((void *)0);
+    if (sym_main->addr)
     {
-        全_入口槽 = ((int)单词main->地址 - (int)起始_全_代码段) / sizeof(int);
+        g_entry_slot = ((int)sym_main->addr - (int)g_code_base) / sizeof(int);
     }
-    else if (单词开始->地址)
+    else if (sym_start->addr)
     {
-        全_入口槽 = ((int)单词开始->地址 - (int)起始_全_代码段) / sizeof(int);
+        g_entry_slot = ((int)sym_start->addr - (int)g_code_base) / sizeof(int);
     }
     else
     {
-        printf("开始()/main() 函数未定义\n");
+        printf("the entry function start()/main() is not defined\n");
         return -1;
     }
-    中间码规范化();
+    ir_normalize();
     return 0;
 }
 
-int main(int 参数量, char **参数组)
+int main(int arg_count, char **argv)
 {
-    int 输入位置;
-    char *输入文件;
-    char *C输出名;
+    int arg_pos;
+    char *input_file;
+    char *c_out_name;
 
-    全_项目名称 = "知语言";
-    全_版本号 = "0.0.8";
-    全_版权 = "版权 (C) 2026-现在 位中原";
-    全_项目信息 =
-//            "———————————————————————————————————————————————————————————\n"
-//            "用法: zhi [选项] 输入文件 [程序参数...]\n"
-//            "———————————————————————————————————————————————————————————\n"
-//            "选项:\n"
-//            "  -t 目标          后端: vm(默认) | pe | c | elf(计划中)\n"
-//            "  -pe             等价于 -t pe\n"
-//            "  -f 前端          前端: zhi | zir (默认按后缀识别)\n"
-//            "  -c 输出.zir      仅生成中间码文件\n"
-//            "  -o 输出文件       设置输出文件名 (-t pe/c 下生效)\n"
-//            "  -O              中间码窥孔优化\n"
-//            "  -s              打印位置无关中间码\n"
-//            "  -d              打印虚拟指令\n"
-//            "  -a              打印语法树\n"
-//            "———————————————————————————————————————————————————————————\n"
-//            "有关更多详细信息，请参阅手册.\n"
-            "项目地址：https://gitee.com/zhiyuyan/zhi.git \n"
-            ;
-    if (全_目标后端 == 目标_ELF)
+    g_project_name = "Zao";
+    g_version = "1.0";
+    g_copyright = "(C) 2026 Zao Language Works";
+    g_project_info = "Usage: lang -t pe -o out.exe src.c\n";
+    if (g_backend == TGT_ELF)
     {
-        printf("ELF 后端尚未实现 (计划中), 可先用 -t c 生成C源码跨平台编译\n");
+        printf("the ELF backend is not implemented yet, use -t c to emit C source instead\n");
         return -1;
     }
-    输入文件 = 0; 输入位置 = -1; 全_前端 = -1;
-    --参数量; ++参数组;
+    input_file = 0; arg_pos = -1; g_frontend = -1;
+    --arg_count; ++argv;
     i = 0;
-    while (i < 参数量)
+    while (i < arg_count)
     {
-        if (参数组[i][0] == '-')
+        if (argv[i][0] == '-')
         {
-            if (参数组[i][1] == 's') 全_打印源码 = 1;
-            else if (参数组[i][1] == 'd') 全_打印指令 = 1;
-            else if (参数组[i][1] == 'a') 全_打印语法树 = 1;
-            else if (参数组[i][1] == 'p') 全_目标后端 = 目标_PE;
-            else if (参数组[i][1] == 'O') 全_优化 = 1;
-            else if (参数组[i][1] == 't' && i + 1 < 参数量)
+            if (argv[i][1] == 's') g_print_src = 1;
+            else if (argv[i][1] == 'd') g_print_ins = 1;
+            else if (argv[i][1] == 'a') g_print_ast = 1;
+            else if (argv[i][1] == 'p') g_backend = TGT_PE;
+            else if (argv[i][1] == 'O') g_optimize = 1;
+            else if (argv[i][1] == 't' && i + 1 < arg_count)
             {
                 ++i;
-                if (strcmp(参数组[i], "vm") == 0) 全_目标后端 = 目标_虚拟机;
-                else if (strcmp(参数组[i], "pe") == 0) 全_目标后端 = 目标_PE;
-                else if (strcmp(参数组[i], "elf") == 0) 全_目标后端 = 目标_ELF;
-                else if (strcmp(参数组[i], "c") == 0) 全_目标后端 = 目标_C;
-                else { printf("未知目标: %s\n", 参数组[i]); return -1; }
+                if (strcmp(argv[i], "vm") == 0) g_backend = TGT_VM;
+                else if (strcmp(argv[i], "pe") == 0) g_backend = TGT_PE;
+                else if (strcmp(argv[i], "elf") == 0) g_backend = TGT_ELF;
+                else if (strcmp(argv[i], "c") == 0) g_backend = TGT_C;
+                else { printf("unknown target: %s\n", argv[i]); return -1; }
             }
-            else if (参数组[i][1] == 't') { printf("选项 -t 缺少目标参数 (vm|pe|c|elf)\n"); return -1; }
-            else if (参数组[i][1] == 'f' && i + 1 < 参数量)
+            else if (argv[i][1] == 't') { printf("option -t requires a target (vm|pe|c|elf)\n"); return -1; }
+            else if (argv[i][1] == 'f' && i + 1 < arg_count)
             {
                 ++i;
-                if (strcmp(参数组[i], "zhi") == 0) 全_前端 = 前端_知;
-                else if (strcmp(参数组[i], "zir") == 0) 全_前端 = 前端_中间码;
-                else { printf("未知前端: %s\n", 参数组[i]); return -1; }
+                if (strcmp(argv[i], "src") == 0) g_frontend = FRONT_DEFAULT;
+                else if (strcmp(argv[i], "irx") == 0) g_frontend = FRONT_IR;
+                else { printf("unknown frontend: %s\n", argv[i]); return -1; }
             }
-            else if (参数组[i][1] == 'f') { printf("选项 -f 缺少前端参数 (zhi|zir)\n"); return -1; }
-            else if (参数组[i][1] == 'c' && i + 1 < 参数量) { 全_中间码输出名 = 参数组[i + 1]; ++i; }
-            else if (参数组[i][1] == 'c') { printf("选项 -c 缺少输出文件名\n"); return -1; }
-            else if (参数组[i][1] == 'o' && i + 1 < 参数量) { 全_输出名 = 参数组[i + 1]; ++i; }
-            else if (参数组[i][1] == 'o') { printf("选项 -o 缺少输出文件名\n"); return -1; }
+            else if (argv[i][1] == 'f') { printf("option -f requires a frontend (src|irx)\n"); return -1; }
+            else if (argv[i][1] == 'c' && i + 1 < arg_count) { g_ir_out_name = argv[i + 1]; ++i; }
+            else if (argv[i][1] == 'c') { printf("option -c requires an output file name\n"); return -1; }
+            else if (argv[i][1] == 'o' && i + 1 < arg_count) { g_out_name = argv[i + 1]; ++i; }
+            else if (argv[i][1] == 'o') { printf("option -o requires an output file name\n"); return -1; }
             else
             {
-                printf("未知选项: %s\n", 参数组[i]);
+                printf("unknown option: %s\n", argv[i]);
                 return -1;
             }
-        }else if (输入位置 < 0)
+        }else if (arg_pos < 0)
         {
-            输入文件 = 参数组[i];
-            输入位置 = i;
+            input_file = argv[i];
+            arg_pos = i;
         }
         ++i;
     }
-    if (输入位置 < 0)
+    if (arg_pos < 0)
     {
-        printf("%s %s %s \n%s",全_项目名称, 全_版本号, 全_版权,全_项目信息);
+        printf("%s %s %s \n%s",g_project_name, g_version, g_copyright,g_project_info);
         return -1;
     }
 
-    参数量 = 参数量 - 输入位置; 参数组 = 参数组 + 输入位置;
-    编译初始化();
+    arg_count = arg_count - arg_pos; argv = argv + arg_pos;
+    compiler_init();
 
-    /* 前端分派: 显式 -f 优先, 否则按后缀自动识别。新前端在此加一个 否则如果 分支 */
-    全_源文件名称 = 输入文件;
-    if (全_前端 < 0)
+    g_src_name = input_file;
+    if (g_frontend < 0)
     {
-        if (是中间码文件(输入文件)) 全_前端 = 前端_中间码;
-        else 全_前端 = 前端_知;
+        if (is_ir_file(input_file)) g_frontend = FRONT_IR;
+        else g_frontend = FRONT_DEFAULT;
     }
-    if (全_前端 == 前端_中间码)
+    if (g_frontend == FRONT_IR)
     {
-        加载中间码(输入文件);
+        load_ir(input_file);
     }
-    else if (全_前端 == 前端_知)
+    else if (g_frontend == FRONT_DEFAULT)
     {
-        if (运行知前端(输入文件)) return -1;
+        if (run_source_frontend(input_file)) return -1;
     }
-    else { printf("未知前端\n"); return -1; }
+    else { printf("unknown frontend\n"); return -1; }
 
-    if (全_优化)
+    if (g_optimize)
     {
-        全_模块 = 生成目标模块();
-        校验中间码(全_模块);
-        free(全_模块);
-        中间码优化();
+        g_module = gen_module();
+        verify_ir(g_module);
+        free(g_module);
+        ir_optimize();
     }
-    全_模块 = 生成目标模块();
-    校验中间码(全_模块);
-    if (全_中间码输出名)
+    g_module = gen_module();
+    verify_ir(g_module);
+    if (g_ir_out_name)
     {
-        if (全_目标后端 == 目标_PE || 全_目标后端 == 目标_C || 全_输出名)
-        { printf("提示: -c 优先, 仅生成中间码文件 %s\n", 全_中间码输出名); }
-        保存中间码(全_中间码输出名); return 0;
+        if (g_backend == TGT_PE || g_backend == TGT_C || g_out_name)
+        { printf("note: -c takes precedence, only the IR file is emitted %s\n", g_ir_out_name); }
+        save_ir(g_ir_out_name); return 0;
     }
-    if (全_打印源码) { 打印中间码(全_模块); return 0; }
-    if (全_输出名 && 全_目标后端 == 目标_虚拟机)
-    { printf("提示: -o 仅在 -t pe/c 下生效, 当前为虚拟机运行, 不生成文件\n"); }
+    if (g_print_src) { print_ir(g_module); return 0; }
+    if (g_out_name && g_backend == TGT_VM)
+    { printf("note: -o only applies to -t pe/c; running on the VM emits no file\n"); }
 
-    /* 后端分派: 签名统一为 (模块, 输出名, 参数量, 参数组)。新后端在此加一个 如果 分支 */
-    if (全_目标后端 == 目标_PE)
+    if (g_backend == TGT_PE)
     {
-        return 运行PE后端(全_模块, 全_输出名, 参数量, 参数组);
+        return run_pe_backend(g_module, g_out_name, arg_count, argv);
     }
-    if (全_目标后端 == 目标_C)
+    if (g_backend == TGT_C)
     {
-        C输出名 = 全_输出名 ? 全_输出名 : 后端默认输出名(".c");
-        i = 运行C后端(全_模块, C输出名, 参数量, 参数组);
-        if (!全_输出名) free(C输出名);
+        c_out_name = g_out_name ? g_out_name : default_out_name(".c");
+        i = run_c_backend(g_module, c_out_name, arg_count, argv);
+        if (!g_out_name) free(c_out_name);
         return i;
     }
-    if (全_目标后端 == 目标_ELF)
+    if (g_backend == TGT_ELF)
     {
-        printf("ELF 后端尚未实现\n");
+        printf("ELF backend not implemented\n");
         return -1;
     }
-    if (全_目标后端 == 目标_虚拟机)
+    if (g_backend == TGT_VM)
     {
-        i = 运行虚拟机后端(全_模块, 全_输出名, 参数量, 参数组);
-        free(全_当前单词字符串);
+        i = run_vm_backend(g_module, g_out_name, arg_count, argv);
+        free(g_word_buf);
         return i;
     }
-    printf("未知后端\n");
+    printf("unknown backend\n");
     return -1;
 }
-

@@ -13,8 +13,8 @@ use std::os::windows::process::CommandExt;
 /// 母本编译器源码与可执行文件，编译期嵌入，运行时释放
 const MOTHER_C: &[u8] = include_bytes!("../assets/mother.c");
 const MOTHER_EXE: &[u8] = include_bytes!("../assets/mother.exe");
-const ANCHOR: &str = "    词元表插入系统函数(OPEN";
-const SYS_ANCHOR: &str = "词元表插入系统函数(EXIT, \"exit\");";
+const ANCHOR: &str = "    sym_add_sysfunc(OPEN";
+const SYS_ANCHOR: &str = "sym_add_sysfunc(EXIT, \"exit\");";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Deserialize, Clone)]
@@ -52,39 +52,31 @@ pub struct GenResp {
     pub self_check: String,
 }
 
-fn decode_gbk(b: &[u8]) -> String {
-    encoding_rs::GBK.decode(b).0.into_owned()
-}
-
-fn encode_gbk(s: &str) -> Vec<u8> {
-    encoding_rs::GBK.encode(s).0.into_owned()
-}
-
-/// 英文关键词 -> 词元编码名
+/// 英文关键词 -> 词元编码名（与母本 enum KEYWORD_CODES 一致）
 fn code_of(eng: &str) -> Option<&'static str> {
     Some(match eng {
-        "int" => "词元_int",
-        "char" => "词元_char",
-        "void" => "词元_char",
-        "uint8_t" => "词元_uint8",
-        "uint16_t" => "词元_uint16",
-        "uint32_t" => "词元_uint32",
-        "uint64_t" => "词元_uint64",
-        "if" => "词元_if",
-        "else" => "词元_else",
-        "while" => "词元_while",
-        "switch" => "词元_switch",
-        "case" => "词元_case",
-        "default" => "词元_default",
-        "break" => "词元_break",
-        "goto" => "词元_goto",
-        "return" => "词元_return",
-        "sizeof" => "词元_sizeof",
-        "struct" => "词元_struct",
-        "enum" => "词元_enum",
-        "class" => "词元_class",
-        "new" => "词元_new",
-        "extern" => "词元_extern",
+        "int" => "KW_INT",
+        "char" => "KW_CHAR",
+        "void" => "KW_CHAR",
+        "uint8_t" => "KW_UINT8",
+        "uint16_t" => "KW_UINT16",
+        "uint32_t" => "KW_UINT32",
+        "uint64_t" => "KW_UINT64",
+        "if" => "KW_IF",
+        "else" => "KW_ELSE",
+        "while" => "KW_WHILE",
+        "switch" => "KW_SWITCH",
+        "case" => "KW_CASE",
+        "default" => "KW_DEFAULT",
+        "break" => "KW_BREAK",
+        "goto" => "KW_GOTO",
+        "return" => "KW_RETURN",
+        "sizeof" => "KW_SIZEOF",
+        "struct" => "KW_STRUCT",
+        "enum" => "KW_ENUM",
+        "class" => "KW_CLASS",
+        "new" => "KW_NEW",
+        "extern" => "KW_EXTERN",
         _ => return None,
     })
 }
@@ -160,63 +152,39 @@ fn fam_label(fam: &str) -> String {
 
 /// 现有关键词 -> 编码（用于冲突检测）
 fn existing_code(word: &str) -> Option<&'static str> {
-    Some(match word {
-        "break" => "词元_break", "跳出" => "词元_跳出",
-        "case" => "词元_case", "分支" => "词元_分支",
-        "char" => "词元_char", "字符" => "词元_字符",
-        "uint8_t" => "词元_uint8", "无整8" => "词元_无整8",
-        "uint16_t" => "词元_uint16", "无整16" => "词元_无整16",
-        "uint32_t" => "词元_uint32", "无整32" => "词元_无整32",
-        "uint64_t" => "词元_uint64", "无整64" => "词元_无整64",
-        "default" => "词元_default", "默认" => "词元_默认",
-        "else" => "词元_else", "否则" => "词元_否则",
-        "enum" => "词元_enum", "枚举" => "词元_枚举",
-        "if" => "词元_if", "如果" => "词元_如果",
-        "int" => "词元_int", "整数" => "词元_整数",
-        "return" => "词元_return", "返回" => "词元_返回",
-        "sizeof" => "词元_sizeof", "取大小" => "词元_取大小",
-        "struct" => "词元_struct", "结构" => "词元_结构",
-        "class" => "词元_class", "类" => "词元_类",
-        "extern" => "词元_extern", "继承" => "词元_继承",
-        "new" => "词元_new", "新" => "词元_新",
-        "switch" => "词元_switch", "选择" => "词元_选择",
-        "goto" => "词元_goto", "跳转" => "词元_跳转",
-        "while" => "词元_while", "当" => "词元_当",
-        "void" => "词元_char", "无" => "词元_char",
-        _ => return None,
-    })
+    code_of(word)
 }
 
-/// 编码名 -> 语义家族（把中英文同义词归到一族）
+/// 编码名 -> 语义家族
 fn family(code: &str) -> &'static str {
     match code {
-        "词元_int" | "词元_整数" => "int",
-        "词元_char" | "词元_字符" => "char",
-        "词元_uint8" | "词元_无整8" => "uint8_t",
-        "词元_uint16" | "词元_无整16" => "uint16_t",
-        "词元_uint32" | "词元_无整32" => "uint32_t",
-        "词元_uint64" | "词元_无整64" => "uint64_t",
-        "词元_if" | "词元_如果" => "if",
-        "词元_else" | "词元_否则" => "else",
-        "词元_while" | "词元_当" => "while",
-        "词元_switch" | "词元_选择" => "switch",
-        "词元_case" | "词元_分支" => "case",
-        "词元_default" | "词元_默认" => "default",
-        "词元_break" | "词元_跳出" => "break",
-        "词元_goto" | "词元_跳转" => "goto",
-        "词元_return" | "词元_返回" => "return",
-        "词元_sizeof" | "词元_取大小" => "sizeof",
-        "词元_struct" | "词元_结构" => "struct",
-        "词元_enum" | "词元_枚举" => "enum",
-        "词元_class" | "词元_类" => "class",
-        "词元_new" | "词元_新" => "new",
-        "词元_extern" | "词元_继承" => "extern",
+        "KW_INT" => "int",
+        "KW_CHAR" => "char",
+        "KW_UINT8" => "uint8_t",
+        "KW_UINT16" => "uint16_t",
+        "KW_UINT32" => "uint32_t",
+        "KW_UINT64" => "uint64_t",
+        "KW_IF" => "if",
+        "KW_ELSE" => "else",
+        "KW_WHILE" => "while",
+        "KW_SWITCH" => "switch",
+        "KW_CASE" => "case",
+        "KW_DEFAULT" => "default",
+        "KW_BREAK" => "break",
+        "KW_GOTO" => "goto",
+        "KW_RETURN" => "return",
+        "KW_SIZEOF" => "sizeof",
+        "KW_STRUCT" => "struct",
+        "KW_ENUM" => "enum",
+        "KW_CLASS" => "class",
+        "KW_NEW" => "new",
+        "KW_EXTERN" => "extern",
         _ => "other",
     }
 }
 
 const RESERVED: &[&str] = &[
-    "main", "开始", "本", "printf", "malloc", "free", "memset", "memcmp", "memcpy", "realloc",
+    "main", "start", "self", "printf", "malloc", "free", "memset", "memcmp", "memcpy", "realloc",
     "fopen", "fwrite", "fread", "fclose", "strlen", "strcpy", "strncpy", "strcmp", "strncmp",
     "strcat", "strrchr", "strchr", "strdup", "exit", "open", "read", "creat", "write", "lseek",
     "close", "_getch", "_kbhit",
@@ -272,8 +240,8 @@ fn run_tool(exe: &Path, args: &[String], cwd: &Path) -> Result<(i32, String), St
     let out = cmd
         .output()
         .map_err(|e| format!("启动 {} 失败：{}", exe.display(), e))?;
-    let mut txt = decode_gbk(&out.stdout);
-    txt.push_str(&decode_gbk(&out.stderr));
+    let mut txt = String::from_utf8_lossy(&out.stdout).into_owned();
+    txt.push_str(&String::from_utf8_lossy(&out.stderr));
     Ok((out.status.code().unwrap_or(-1), txt))
 }
 
@@ -355,14 +323,14 @@ fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, Stri
 
     // 3. 生成带新词表的源码
     let t0 = Instant::now();
-    let mother_src = decode_gbk(MOTHER_C);
+    let mother_src = String::from_utf8_lossy(MOTHER_C).into_owned();
     let mut kw_insert = String::new();
     let mut fn_insert = String::new();
     for (is_sys, code, word) in &words {
         if *is_sys {
-            fn_insert.push_str(&format!("    词元表插入系统函数({},\"{}\");\r\n", code, word));
+            fn_insert.push_str(&format!("    sym_add_sysfunc({},\"{}\");\r\n", code, word));
         } else {
-            kw_insert.push_str(&format!("    词元表插入关键词({},\"{}\");\r\n", code, word));
+            kw_insert.push_str(&format!("    sym_add_keyword({},\"{}\");\r\n", code, word));
         }
     }
     let pos = mother_src
@@ -383,23 +351,22 @@ fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, Stri
         src.insert_str(fend, &fn_insert);
     }
 
-    // 版本文案改成「这门语言自己的」：名字用你填的，署名行保留母本出处
-    // （母本源码里 main() 的这四行是字符串常量，词表替换碰不到，只能在这里改写）
+    // 版本文案改成「这门语言自己的」：名字用你填的，其余固定文案
+    // （母本源码里 main() 的这几行是字符串常量，词表替换碰不到，只能在这里改写）
     let safe_name: String = name.chars().filter(|c| *c != '"' && *c != '\\').collect();
     let mut rebranded = 0usize;
     for (from, to) in [
         (
-            "全_项目名称 = \"知语言\";",
-            format!("全_项目名称 = \"{}\";", safe_name),
-        ),
-        ("全_版本号 = \"0.0.8\";", "全_版本号 = \"1.0\";".to_string()),
-        (
-            "全_版权 = \"版权 (C) 2026-现在 位中原\";",
-            "全_版权 = \"由造语言工作台生成\";".to_string(),
+            "g_project_name = \"Zao\";",
+            format!("g_project_name = \"{}\";", safe_name),
         ),
         (
-            "\"项目地址：https://gitee.com/zhiyuyan/zhi.git \\n\"",
-            "\"用法：lang.exe -t pe -o 输出.exe 源码.c\\n\"".to_string(),
+            "g_copyright = \"(C) 2026 Zao Language Works\";",
+            "g_copyright = \"由造语言工作台生成\";".to_string(),
+        ),
+        (
+            "g_project_info = \"Usage: lang -t pe -o out.exe src.c\\n\";",
+            "g_project_info = \"用法：lang.exe -t pe -o 输出.exe 源码.c\\n\";".to_string(),
         ),
     ] {
         if src.contains(from) {
@@ -409,7 +376,7 @@ fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, Stri
     }
 
     let src_path = out_dir.join("lang_src.c");
-    fs::write(&src_path, encode_gbk(&src)).map_err(|e| e.to_string())?;
+    fs::write(&src_path, src.as_bytes()).map_err(|e| e.to_string())?;
     let kw_count = words.iter().filter(|(s, _, _)| !*s).count();
     let fn_count = words.len() - kw_count;
     steps.push(Step {
@@ -420,10 +387,10 @@ fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, Stri
             kw_count,
             fn_count,
             src.len() / 1024,
-            if rebranded == 4 {
+            if rebranded == 3 {
                 String::new()
             } else {
-                format!(" · 横幅仅替换 {}/4", rebranded)
+                format!(" · 横幅仅替换 {}/3", rebranded)
             }
         ),
         ms: t0.elapsed().as_millis() as u64,
@@ -691,9 +658,9 @@ $INT main()
         .replace("\r\n", "\n")
         .replace('\n', "\r\n");
     let trace_src = out_dir.join("trace.c");
-    fs::write(&trace_src, encode_gbk(&trace)).map_err(|e| e.to_string())?;
+    fs::write(&trace_src, trace.as_bytes()).map_err(|e| e.to_string())?;
     let demo_src = out_dir.join("demo.c");
-    fs::write(&demo_src, encode_gbk(&demo)).map_err(|e| e.to_string())?;
+    fs::write(&demo_src, demo.as_bytes()).map_err(|e| e.to_string())?;
     let demo_exe = out_dir.join("demo.exe");
     let (code3, _l3) = run_tool(
         &exe_path,
@@ -895,3 +862,5 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+
