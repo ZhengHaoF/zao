@@ -27,6 +27,9 @@ pub struct KeywordPair {
 pub struct GenReq {
     pub name: String,
     pub map: Vec<KeywordPair>,
+    /// 示例代码里的标识符写法（snake/len/score …）：不传就保持英文
+    #[serde(default)]
+    pub idents: HashMap<String, String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -150,6 +153,81 @@ fn fam_label(fam: &str) -> String {
     }
 }
 
+/// 把示例代码里的标识符换成这门语言的写法（snake → 뱀 / serpento / सर्प …）。
+/// 只换完整的标识符 token，字符串字面量与注释原样保留。
+fn localize_idents(code: &str, map: &HashMap<String, String>) -> String {
+    if map.is_empty() {
+        return code.to_string();
+    }
+    let chars: Vec<char> = code.chars().collect();
+    let mut out = String::with_capacity(code.len());
+    let mut i = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+            while i < chars.len() {
+                let d = chars[i];
+                out.push(d);
+                i += 1;
+                if d == '\n' {
+                    break;
+                }
+            }
+            continue;
+        }
+        if c == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
+            out.push(c);
+            out.push(chars[i + 1]);
+            i += 2;
+            while i < chars.len() {
+                let d = chars[i];
+                out.push(d);
+                i += 1;
+                if d == '*' && i < chars.len() && chars[i] == '/' {
+                    out.push('/');
+                    i += 1;
+                    break;
+                }
+            }
+            continue;
+        }
+        if c == '"' || c == '\'' {
+            let q = c;
+            out.push(c);
+            i += 1;
+            while i < chars.len() {
+                let d = chars[i];
+                out.push(d);
+                i += 1;
+                if d == '\\' && i < chars.len() {
+                    out.push(chars[i]);
+                    i += 1;
+                    continue;
+                }
+                if d == q {
+                    break;
+                }
+            }
+            continue;
+        }
+        if c.is_ascii_alphanumeric() || c == '_' {
+            let start = i;
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+                i += 1;
+            }
+            let tok: String = chars[start..i].iter().collect();
+            match map.get(&tok) {
+                Some(v) if !v.is_empty() => out.push_str(v),
+                _ => out.push_str(&tok),
+            }
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
 /// 现有关键词 -> 编码（用于冲突检测）
 fn existing_code(word: &str) -> Option<&'static str> {
     code_of(word)
@@ -199,8 +277,8 @@ fn validate_word(w: &str) -> Result<(), String> {
     if w.is_empty() {
         return Err("关键词不能为空".into());
     }
-    if w.chars().count() > 16 {
-        return Err(format!("「{}」太长（最多 16 个字符）", w));
+    if w.chars().count() > 32 {
+        return Err(format!("「{}」太长（最多 32 个字符）", w));
     }
     for c in w.chars() {
         if c.is_whitespace() {
@@ -482,167 +560,168 @@ fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, Stri
                 .unwrap_or_else(|| eng.to_string())
         })
     };
-    let demo_tpl = r##"$INT *蛇;
-$INT 长;
-$INT 得分;
-$INT 方向;
-$INT 食物;
-$INT 活;
-$INT 宽;
-$INT 高;
-$INT 自动;
-$INT 帧;
-$INT 新方向;
-$INT 旧方向;
+    let demo_tpl = r##"$INT *snake;
+$INT len;
+$INT score;
+$INT dir;
+$INT food;
+$INT alive;
+$INT w;
+$INT h;
+$INT auto;
+$INT frames;
+$INT newDir;
+$INT oldDir;
 
-$VOID 放食物()
+$VOID feed()
 {
     $INT k;
-    $INT 撞;
-    食物 = (食物 * 7 + 13) % (宽 * 高);
-    撞 = 1;
-    $WHILE (撞)
+    $INT hit;
+    food = (food * 7 + 13) % (w * h);
+    hit = 1;
+    $WHILE (hit)
     {
-        撞 = 0;
+        hit = 0;
         k = 0;
-        $WHILE (k < 长) { $IF (蛇[k] == 食物) { 撞 = 1; } k = k + 1; }
-        $IF (撞) { 食物 = (食物 + 1) % (宽 * 高); }
+        $WHILE (k < len) { $IF (snake[k] == food) { hit = 1; } k = k + 1; }
+        $IF (hit) { food = (food + 1) % (w * h); }
     }
 }
 
-$VOID 画()
+$VOID draw()
 {
-    $INT 行;
-    $INT 列;
+    $INT row;
+    $INT col;
     $INT k;
-    $INT 格;
-    $INT 是;
-    行 = 0;
-    $WHILE (行 < 高)
+    $INT cell;
+    $INT mark;
+    row = 0;
+    $WHILE (row < h)
     {
         $PRINTF("|");
-        列 = 0;
-        $WHILE (列 < 宽)
+        col = 0;
+        $WHILE (col < w)
         {
-            格 = 行 * 宽 + 列;
-            是 = 0;
+            cell = row * w + col;
+            mark = 0;
             k = 0;
-            $WHILE (k < 长) { $IF (蛇[k] == 格) { 是 = 1; } k = k + 1; }
-            $IF (是) { $IF (格 == 蛇[0]) { $PRINTF("@"); } $ELSE { $PRINTF("#"); } }
-            $ELSE { $IF (格 == 食物) { $PRINTF("*"); } $ELSE { $PRINTF(" "); } }
-            列 = 列 + 1;
+            $WHILE (k < len) { $IF (snake[k] == cell) { mark = 1; } k = k + 1; }
+            $IF (mark) { $IF (cell == snake[0]) { $PRINTF("@"); } $ELSE { $PRINTF("#"); } }
+            $ELSE { $IF (cell == food) { $PRINTF("*"); } $ELSE { $PRINTF(" "); } }
+            col = col + 1;
         }
         $PRINTF("|\n");
-        行 = 行 + 1;
+        row = row + 1;
     }
 }
 
-$VOID 等一秒()
+$VOID waitSec()
 {
     $SYSTEM("ping -n 2 127.0.0.1 > nul");
 }
 
-$INT main($INT 参数个数, $CHAR **参数表)
+$INT main($INT argc, $CHAR **argv)
 {
     $INT k;
-    $INT 键;
-    $INT 头;
-    $INT 行;
-    $INT 列;
-    $INT 新头;
-    宽 = 38;
-    高 = 20;
-    蛇 = ($INT *)$MALLOC(38 * 20 * 4);
-    长 = 3;
-    得分 = 0;
-    方向 = 0;
-    旧方向 = 0;
-    活 = 1;
-    自动 = 0;
-    帧 = 0;
-    $IF (参数个数 > 1) { 自动 = 1; }
-    行 = 高 / 2;
-    列 = 宽 / 2;
-    头 = 行 * 宽 + 列;
-    蛇[0] = 头; 蛇[1] = 头 - 1; 蛇[2] = 头 - 2;
-    食物 = 头 + 宽;
-    放食物();
+    $INT key;
+    $INT head;
+    $INT row;
+    $INT col;
+    $INT newHead;
+    w = 38;
+    h = 20;
+    snake = ($INT *)$MALLOC(38 * 20 * 4);
+    len = 3;
+    score = 0;
+    dir = 0;
+    oldDir = 0;
+    alive = 1;
+    auto = 0;
+    frames = 0;
+    $IF (argc > 1) { auto = 1; }
+    row = h / 2;
+    col = w / 2;
+    head = row * w + col;
+    snake[0] = head; snake[1] = head - 1; snake[2] = head - 2;
+    food = head + w;
+    feed();
     $SYSTEM("cls");
-    $WHILE (活)
+    $WHILE (alive)
     {
-        $IF (自动 == 0) { 画(); }
-        $IF (自动 == 0) { $PRINTF("得分 %d   长度 %d   方向键 / WASD 转向，Q 退出\n", 得分, 长); }
-        $IF (自动 == 0) { 等一秒(); }
-        $IF (自动) { 帧 = 帧 + 1; $IF (帧 > 24) { 活 = 0; } }
-        $IF (自动)
+        $IF (auto == 0) { draw(); }
+        $IF (auto == 0) { $PRINTF("score %d   len %d   arrows / WASD  Q quit\n", score, len); }
+        $IF (auto == 0) { waitSec(); }
+        $IF (auto) { frames = frames + 1; $IF (frames > 24) { alive = 0; } }
+        $IF (auto)
         {
-            头 = 蛇[0]; 行 = 头 / 宽; 列 = 头 % 宽;
-            $IF (方向 == 0) { $IF (列 >= 宽 - 1) { 方向 = 1; } }
-            $IF (方向 == 1) { $IF (行 >= 高 - 1) { 方向 = 2; } }
-            $IF (方向 == 2) { $IF (列 <= 0) { 方向 = 3; } }
-            $IF (方向 == 3) { $IF (行 <= 0) { 方向 = 0; } }
+            head = snake[0]; row = head / w; col = head % w;
+            $IF (dir == 0) { $IF (col >= w - 1) { dir = 1; } }
+            $IF (dir == 1) { $IF (row >= h - 1) { dir = 2; } }
+            $IF (dir == 2) { $IF (col <= 0) { dir = 3; } }
+            $IF (dir == 3) { $IF (row <= 0) { dir = 0; } }
         }
-        新方向 = 方向;
+        newDir = dir;
         $WHILE ($KBHIT())
         {
-            键 = $GETCH();
-            $IF (键 == 224)
+            key = $GETCH();
+            $IF (key == 224)
             {
-                键 = $GETCH();
-                $IF (键 == 72) { 新方向 = 3; }
-                $IF (键 == 80) { 新方向 = 1; }
-                $IF (键 == 75) { 新方向 = 2; }
-                $IF (键 == 77) { 新方向 = 0; }
+                key = $GETCH();
+                $IF (key == 72) { newDir = 3; }
+                $IF (key == 80) { newDir = 1; }
+                $IF (key == 75) { newDir = 2; }
+                $IF (key == 77) { newDir = 0; }
             }
             $ELSE
             {
-                $IF (键 == 119) { 新方向 = 3; }
-                $IF (键 == 115) { 新方向 = 1; }
-                $IF (键 == 97) { 新方向 = 2; }
-                $IF (键 == 100) { 新方向 = 0; }
-                $IF (键 == 113) { 活 = 0; }
+                $IF (key == 119) { newDir = 3; }
+                $IF (key == 115) { newDir = 1; }
+                $IF (key == 97) { newDir = 2; }
+                $IF (key == 100) { newDir = 0; }
+                $IF (key == 113) { alive = 0; }
             }
         }
-        $IF (活)
+        $IF (alive)
         {
-            $IF (新方向 == (旧方向 + 2) % 4) { 新方向 = 旧方向; }
-            方向 = 新方向;
-            旧方向 = 方向;
-            头 = 蛇[0];
-            行 = 头 / 宽;
-            列 = 头 % 宽;
-            $IF (方向 == 0) { 列 = 列 + 1; }
-            $IF (方向 == 1) { 行 = 行 + 1; }
-            $IF (方向 == 2) { 列 = 列 - 1; }
-            $IF (方向 == 3) { 行 = 行 - 1; }
-            $IF (行 < 0) { 活 = 0; }
-            $ELSE { $IF (行 >= 高) { 活 = 0; } }
-            $IF (列 < 0) { 活 = 0; }
-            $ELSE { $IF (列 >= 宽) { 活 = 0; } }
-            $IF (活)
+            $IF (newDir == (oldDir + 2) % 4) { newDir = oldDir; }
+            dir = newDir;
+            oldDir = dir;
+            head = snake[0];
+            row = head / w;
+            col = head % w;
+            $IF (dir == 0) { col = col + 1; }
+            $IF (dir == 1) { row = row + 1; }
+            $IF (dir == 2) { col = col - 1; }
+            $IF (dir == 3) { row = row - 1; }
+            $IF (row < 0) { alive = 0; }
+            $ELSE { $IF (row >= h) { alive = 0; } }
+            $IF (col < 0) { alive = 0; }
+            $ELSE { $IF (col >= w) { alive = 0; } }
+            $IF (alive)
             {
-                新头 = 行 * 宽 + 列;
-                k = 0;
-                $WHILE (k < 长)
+                newHead = row * w + col;
+                k = 1;
+                $WHILE (k < len)
                 {
-                    $IF (蛇[k] == 新头) { 活 = 0; }
+                    $IF (snake[k] == newHead) { alive = 0; }
                     k = k + 1;
                 }
-                $IF (活)
+                $IF (alive)
                 {
-                    $IF (新头 == 食物) { 长 = 长 + 1; 得分 = 得分 + 1; 放食物(); }
-                    k = 长 - 1;
-                    $WHILE (k > 0) { 蛇[k] = 蛇[k - 1]; k = k - 1; }
-                    蛇[0] = 新头;
+                    $IF (newHead == food) { len = len + 1; score = score + 1; feed(); }
+                    k = len - 1;
+                    $WHILE (k > 0) { snake[k] = snake[k - 1]; k = k - 1; }
+                    snake[0] = newHead;
                 }
             }
         }
-        $IF (自动 == 0) { $SYSTEM("cls"); }
+        $IF (auto == 0) { $SYSTEM("cls"); }
     }
-    画();
-    $PRINTF("游戏结束   得分 %d   长度 %d\n", 得分, 长);
+    draw();
+    $PRINTF("game over   score %d   len %d\n", score, len);
     $RETURN 0;
-}"##;
+}
+"##;
     let demo = demo_tpl
         .replace("$INT", &w("int"))
         .replace("$CHAR", &w("char"))
@@ -658,6 +737,7 @@ $INT main($INT 参数个数, $CHAR **参数表)
         .replace("$SYSTEM", &w("system"))
         .replace("\r\n", "\n")
         .replace('\n', "\r\n");
+    let demo = localize_idents(&demo, &req.idents);
     let trace_tpl = r##"$INT *蛇;
 $INT main()
 {
@@ -884,6 +964,33 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idents_replace_only_whole_tokens() {
+        let mut map = HashMap::new();
+        map.insert("snake".to_string(), "뱀".to_string());
+        map.insert("len".to_string(), "몸길이".to_string());
+        map.insert("k".to_string(), "k".to_string());
+        let src = "int *snake;\nlen = len + 1;\n/* snake */ printf(\"snake\");\nk = k + 1;\n";
+        let out = localize_idents(src, &map);
+        assert!(out.contains("*뱀;"));
+        assert!(out.contains("몸길이 = 몸길이 + 1;"));
+        // 注释与字符串里的同名文本不应被替换
+        assert!(out.contains("/* snake */"));
+        assert!(out.contains("\"snake\""));
+    }
+
+    #[test]
+    fn long_non_ascii_words_are_allowed() {
+        assert!(validate_word("पूर्वनिर्धारित").is_ok());
+        assert!(validate_word("ᎤᎢᎾᏔ16ᎠᏔ").is_ok());
+        assert!(validate_word(&"很".repeat(33)).is_err());
+    }
 }
 
 

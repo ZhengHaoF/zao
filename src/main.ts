@@ -58,10 +58,30 @@ const KEYWORDS: KwDef[] = [
   { eng: "system", fam: "system", cn: "清屏", group: "系统函数", sys: true },
 ];
 
-const PRESETS: { name: string; map: Record<string, string> }[] = [
+/** 示例里用到的标识符：按每套词表换成对应的写法（后端生成 demo.c 时同样按这套映射替换） */
+const ID_KEYS = [
+  "snake", "len", "score", "dir", "food", "alive", "w", "h", "auto", "frames",
+  "newDir", "oldDir", "head", "row", "col", "newHead", "k", "key", "cell", "mark",
+  "feed", "draw", "waitSec", "argc", "argv",
+];
+
+type LangDef = { name: string; map: Record<string, string>; idents: Record<string, string> };
+
+function ids(list: string[]): Record<string, string> {
+  return Object.fromEntries(ID_KEYS.map((k, i) => [k, list[i]]));
+}
+
+const LANGS: LangDef[] = [
+  {
+    name: "纯英文",
+    map: {},
+    idents: {},
+  },
   {
     name: "中文",
     map: Object.fromEntries(KEYWORDS.map((k) => [k.eng, k.cn])),
+    idents: ids(["蛇", "长", "得分", "方向", "食物", "活", "宽", "高", "自动", "帧", "新方向", "旧方向",
+      "头", "行", "列", "新头", "k", "键", "格", "是", "放食物", "画", "等一秒", "参数个数", "参数表"]),
   },
   {
     name: "文言文",
@@ -78,154 +98,266 @@ const PRESETS: { name: string; map: Record<string, string> }[] = [
       strncmp: "辨节", strcat: "缀", strrchr: "末寻", strchr: "寻", strdup: "摹",
       exit: "归", getch: "受键", kbhit: "候键", system: "清屏",
     },
+    idents: ids(["蛇形", "长", "得分", "方向", "食", "存", "宽", "高", "自动", "帧", "新方向", "旧方向",
+      "首", "行", "列", "新首", "k", "键", "格", "是", "投食", "绘", "候片刻", "参数个数", "参数表"]),
+  },
+  {
+    name: "韩语",
+    map: {
+      int: "정수", char: "문자", void: "비어", uint8_t: "무8", uint16_t: "무16",
+      uint32_t: "무32", uint64_t: "무64", if: "만약", else: "아니면", while: "동안",
+      switch: "선택", case: "경우", default: "기본", break: "탈출", goto: "이동",
+      return: "반환", sizeof: "크기", struct: "구조체", enum: "열거", class: "클래스",
+      new: "새로", extern: "외부",
+      open: "열기", read: "읽기", creat: "만들기", write: "쓰기", lseek: "위치", close: "닫기",
+      fopen: "파일열기", fwrite: "파일쓰기", fread: "파일읽기", fclose: "파일닫기",
+      strlen: "길이", printf: "출력", malloc: "할당", memset: "비우기", memcmp: "블록비교",
+      realloc: "재할당", free: "해제", memcpy: "블록복사", strcpy: "문자열복사",
+      strncpy: "문자열복사N", strcmp: "문자열비교", strncmp: "문자열비교N", strcat: "문자열연결",
+      strrchr: "마지막글자", strchr: "글자찾기", strdup: "복제", exit: "종료",
+      getch: "키읽기", kbhit: "키확인", system: "명령",
+    },
+    idents: ids(["뱀", "몸길이", "점수", "방향", "먹이", "살아", "너비", "높이", "자동", "프레임",
+      "새방향", "옛방향", "머리", "행", "열", "새머리", "k", "키", "격자", "있음",
+      "먹이놓기", "그리기", "일초쉼", "인수개수", "인수표"]),
+  },
+  {
+    name: "世界语",
+    map: {
+      int: "entjero", char: "signo", void: "malplena", uint8_t: "sen8", uint16_t: "sen16",
+      uint32_t: "sen32", uint64_t: "sen64", if: "se", else: "alie", while: "dum",
+      switch: "laŭ", case: "okazo", default: "defaŭlta", break: "rompi", goto: "salti",
+      return: "reveni", sizeof: "grandeco", struct: "strukturo", enum: "enumeracio",
+      class: "klaso", new: "nova", extern: "ekstera",
+      open: "malfermi", read: "legi", creat: "krei", write: "skribi", lseek: "lokigi",
+      close: "fermi", fopen: "malfermiF", fwrite: "skribiF", fread: "legiF", fclose: "fermiF",
+      strlen: "longo", printf: "presi", malloc: "rezervi", memset: "nuligi", memcmp: "kompari",
+      realloc: "relokigi", free: "lasi", memcpy: "kopii", strcpy: "kopiiS", strncpy: "kopiiN",
+      strcmp: "kompariS", strncmp: "kompariSN", strcat: "kunigi", strrchr: "lastaSigno",
+      strchr: "troviSignon", strdup: "duobligi", exit: "eliri", getch: "preniKlavon",
+      kbhit: "klavoAtendas", system: "sistemo",
+    },
+    idents: ids(["serpento", "korpolongo", "poentaro", "direkto", "manĝaĵo", "viva", "larĝo",
+      "alto", "aŭtomata", "kadroj", "novaDirekto", "malnovaDirekto", "kapo", "vico", "kolumno",
+      "novaKapo", "k", "ŝlosilo", "ĉelo", "jes", "metiManĝaĵon", "desegni", "atendiUnu",
+      "argNombro", "argTabelo"]),
+  },
+  {
+    name: "梵文",
+    map: {
+      int: "पूर्णांक", char: "अक्षर", void: "रिक्त", uint8_t: "अ8", uint16_t: "अ16",
+      uint32_t: "अ32", uint64_t: "अ64", if: "यदि", else: "अन्यथा", while: "यावत्",
+      switch: "चयन", case: "प्रकरण", default: "पूर्वनिर्धारित", break: "भंग", goto: "गमन",
+      return: "निवर्तन", sizeof: "आकार", struct: "संरचना", enum: "सूची", class: "वर्ग",
+      new: "नव", extern: "बाह्य",
+      open: "उद्घाटन", read: "पठन", creat: "निर्माण", write: "लेखन", lseek: "स्थिति",
+      close: "समापन", fopen: "फोल्क", fwrite: "फलेख", fread: "फपठ", fclose: "फसमापन",
+      strlen: "लम्बाक्षर", printf: "मुद्रण", malloc: "स्मृतिकोष", memset: "शून्यकरण",
+      memcmp: "स्मृतितुलना", realloc: "पुनर्निवेश", free: "मुक्त", memcpy: "स्मृतिप्रति",
+      strcpy: "पाठप्रति", strncpy: "पाठप्रतिएन", strcmp: "पाठतुलना", strncmp: "पाठतुलनाएन",
+      strcat: "पाठयोजन", strrchr: "अन्तिमाक्षर", strchr: "अक्षरखोज", strdup: "प्रतिलिपि",
+      exit: "निर्गम", getch: "कुंजीपठन", kbhit: "कुंजीजाँच", system: "तंत्र",
+    },
+    idents: ids(["सर्प", "देहलम्बा", "अंक", "दिशा", "भोजन", "जीवित", "चौड़ाई", "ऊँचाई",
+      "स्वचालित", "चित्र", "नवदिशा", "पूर्वदिशा", "मस्तक", "पंक्ति", "स्तम्भ", "नवमस्तक",
+      "k", "कुंजी", "कोष्ठ", "है", "भोजनरखो", "चित्रण", "क्षणरुको", "तर्कसंख्या", "तर्कसूची"]),
+  },
+  {
+    name: "切罗基语",
+    map: {
+      int: "ᎢᎾᏔ", char: "ᏣᎭᎠᎵ", void: "ᏊᎣᎢᏓ", uint8_t: "ᎤᎢᎾᏔ8ᎠᏔ", uint16_t: "ᎤᎢᎾᏔ16ᎠᏔ",
+      uint32_t: "ᎤᎢᎾᏔ32ᎠᏔ", uint64_t: "ᎤᎢᎾᏔ64ᎠᏔ", if: "ᎢᏉ", else: "ᎡᎳᏏᎡ", while: "ᏪᎭᎢᎳᎡ",
+      switch: "ᏏᏪᎢᏔᏣᎭ", case: "ᏣᎠᏏᎡ", default: "ᏓᎡᏉᎠᎤᎳᏔ", break: "ᏆᎵᎡᎠᎧ",
+      goto: "ᎦᎣᏔᎣ", return: "ᎵᎡᏔᎤᎵᎾ", sizeof: "ᏏᎢᏌᎡᎣᏉ", struct: "ᏏᏔᎵᎤᏣᏔ",
+      enum: "ᎡᎾᎤᎹ", class: "ᏣᎳᎠᏏᏏ", new: "ᎾᎡᏪ", extern: "ᎡᏍᏔᎡᎵᎾ",
+      open: "ᎣᏇᎡᎾ", read: "ᎵᎡᎠᏓ", creat: "ᏣᎵᎡᎠᏔ", write: "ᏪᎵᎢᏔᎡ", lseek: "ᎳᏏᎡᎡᎧ",
+      close: "ᏣᎳᎣᏏᎡ", fopen: "ᏉᎣᏇᎡᎾ", fwrite: "ᏉᏪᎵᎢᏔᎡ", fread: "ᏉᎵᎡᎠᏓ",
+      fclose: "ᏉᏣᎳᎣᏏᎡ", strlen: "ᏏᏔᎵᎳᎡᎾ", printf: "ᏇᎵᎢᎾᏔᏉ", malloc: "ᎹᎠᎳᎳᎣᏣ",
+      memset: "ᎹᎡᎹᏏᎡᏔ", memcmp: "ᎹᎡᎹᏣᎹᏇ", realloc: "ᎵᎡᎠᎳᎳᎣᏣ", free: "ᏉᎵᎡᎡ",
+      memcpy: "ᎹᎡᎹᏣᏇᏯ", strcpy: "ᏏᏔᎵᏣᏇᏯ", strncpy: "ᏏᏔᎵᎾᏣᏇᏯ", strcmp: "ᏏᏔᎵᏣᎹᏇ",
+      strncmp: "ᏏᏔᎵᎾᏣᎹᏇ", strcat: "ᏏᏔᎵᏣᎠᏔ", strrchr: "ᏏᏔᎵᎵᏣᎭᎵ", strchr: "ᏏᏔᎵᏣᎭᎵ",
+      strdup: "ᏏᏔᎵᏓᎤᏇ", exit: "ᎡᏍᎢᏔ", getch: "ᎦᎡᏔᏣᎭ", kbhit: "ᎧᏆᎭᎢᏔ", system: "ᏏᏯᏏᏔᎡᎹ",
+    },
+    idents: ids(["ᏍᏆ", "ᎳᎡᎾ", "ᏏᏣᎣᎵᎡ", "ᏓᎢᎵ", "ᏉᎣᎣᏓ", "ᎠᎳᎢᏊᎡ", "Ꮺ", "Ꭽ",
+      "ᎠᎤᏔᎣ", "ᏉᎵᎠᎹᎡᏏ", "ᎾᎡᏪᏓᎢᎵ", "ᎣᎳᏓᏓᎢᎵ", "ᎭᎡᎠᏓ", "ᎵᎣᏪ", "ᏣᎣᎳ", "ᎾᎡᏪᎭᎡᎠᏓ",
+      "Ꭷ", "ᎧᎡᏯ", "ᏣᎡᎳᎳ", "ᎹᎠᎵᎧ", "ᏉᎡᎡᏓ", "ᏓᎵᎠᏪ", "ᏪᎠᎢᏔᏏᎡᏣ", "ᎠᎵᎦᏣ", "ᎠᎵᎦᏊ"]),
   },
 ];
 
-let currentPreset = PRESETS[0].name;
+/** 一个标签页：预设语言或自定义语言，各自持有词表、标识符与语言名 */
+type Tab = { name: string; preset: boolean; map: Record<string, string>; idents: Record<string, string>; langName: string };
 
-// 示例里的标识符（不是关键字，只是演示用名字）：按预设换成中文/文言写法
-const IDENTS: Record<string, Record<string, string>> = {
-  中文: { snake: "蛇形", row: "行", col: "列", base: "基", r: "行号", c: "列号", argc: "参数个数", argv: "参数表" },
-  文言文: { snake: "蛇形", row: "行", col: "列", base: "基", r: "行号", c: "列号", argc: "参数个数", argv: "参数表" },
-};
-let identMap: Record<string, string> = IDENTS[PRESETS[0].name] ?? {};
+const tabs: Tab[] = LANGS.map((l) => ({
+  name: l.name,
+  preset: true,
+  map: { ...l.map },
+  idents: { ...l.idents },
+  langName: "我的语言",
+}));
 
-const SAMPLE = `int *蛇;
-int 长;
-int 得分;
-int 方向;
-int 食物;
-int 活;
-int 宽;
-int 高;
-int 自动;
-int 帧;
+let active = 0;
+const customs = new Map<string, string>();
+let identMap: Record<string, string> = {};
 
-void 放食物()
+const SAMPLE = `int *snake;
+int len;
+int score;
+int dir;
+int food;
+int alive;
+int w;
+int h;
+int auto;
+int frames;
+int newDir;
+int oldDir;
+
+void feed()
 {
     int k;
-    int 撞;
-    食物 = (食物 * 7 + 13) % (宽 * 高);
-    撞 = 1;
-    while (撞)
+    int hit;
+    food = (food * 7 + 13) % (w * h);
+    hit = 1;
+    while (hit)
     {
-        撞 = 0;
+        hit = 0;
         k = 0;
-        while (k < 长) { if (蛇[k] == 食物) { 撞 = 1; } k = k + 1; }
-        if (撞) { 食物 = (食物 + 1) % (宽 * 高); }
+        while (k < len) { if (snake[k] == food) { hit = 1; } k = k + 1; }
+        if (hit) { food = (food + 1) % (w * h); }
     }
 }
 
-void 画()
+void draw()
 {
-    int 行;
-    int 列;
+    int row;
+    int col;
     int k;
-    int 格;
-    int 是;
-    行 = 0;
-    while (行 < 高)
+    int cell;
+    int mark;
+    row = 0;
+    while (row < h)
     {
         printf("|");
-        列 = 0;
-        while (列 < 宽)
+        col = 0;
+        while (col < w)
         {
-            格 = 行 * 宽 + 列;
-            是 = 0;
+            cell = row * w + col;
+            mark = 0;
             k = 0;
-            while (k < 长) { if (蛇[k] == 格) { 是 = 1; } k = k + 1; }
-            if (是) { printf("#"); }
-            else { if (格 == 食物) { printf("*"); } else { printf(" "); } }
-            列 = 列 + 1;
+            while (k < len) { if (snake[k] == cell) { mark = 1; } k = k + 1; }
+            if (mark) { if (cell == snake[0]) { printf("@"); } else { printf("#"); } }
+            else { if (cell == food) { printf("*"); } else { printf(" "); } }
+            col = col + 1;
         }
         printf("|\\n");
-        行 = 行 + 1;
+        row = row + 1;
     }
-    printf("得分 %d  长度 %d   方向键/WASD 移动, Q 退出\\n", 得分, 长);
 }
 
-int main(int 参数个数, char **参数表)
+void waitSec()
+{
+    system("ping -n 2 127.0.0.1 > nul");
+}
+
+int main(int argc, char **argv)
 {
     int k;
-    int 键;
-    int 头;
-    int 行;
-    int 列;
-    int 新头;
-    int 计数;
-    宽 = 16;
-    高 = 12;
-    蛇 = (int *)malloc(1600);
-    长 = 3;
-    得分 = 0;
-    方向 = 0;
-    食物 = 60;
-    活 = 1;
-    自动 = 0;
-    帧 = 0;
-    if (参数个数 > 1) { 自动 = 1; }
-    蛇[0] = 34; 蛇[1] = 33; 蛇[2] = 32;
+    int key;
+    int head;
+    int row;
+    int col;
+    int newHead;
+    w = 38;
+    h = 20;
+    snake = (int *)malloc(38 * 20 * 4);
+    len = 3;
+    score = 0;
+    dir = 0;
+    oldDir = 0;
+    alive = 1;
+    auto = 0;
+    frames = 0;
+    if (argc > 1) { auto = 1; }
+    row = h / 2;
+    col = w / 2;
+    head = row * w + col;
+    snake[0] = head; snake[1] = head - 1; snake[2] = head - 2;
+    food = head + w;
+    feed();
     system("cls");
-    while (活)
+    while (alive)
     {
-        if (自动 == 0) { 画(); }
-        if (自动 == 0) { 计数 = 0; while (计数 < 600000) { 计数 = 计数 + 1; } }
-        if (自动) { 帧 = 帧 + 1; if (帧 > 24) { 活 = 0; } if (帧 % 4 == 0) { 方向 = (方向 + 1) % 4; } }
+        if (auto == 0) { draw(); }
+        if (auto == 0) { printf("score %d   len %d   arrows / WASD  Q quit\\n", score, len); }
+        if (auto == 0) { waitSec(); }
+        if (auto) { frames = frames + 1; if (frames > 24) { alive = 0; } }
+        if (auto)
+        {
+            head = snake[0]; row = head / w; col = head % w;
+            if (dir == 0) { if (col >= w - 1) { dir = 1; } }
+            if (dir == 1) { if (row >= h - 1) { dir = 2; } }
+            if (dir == 2) { if (col <= 0) { dir = 3; } }
+            if (dir == 3) { if (row <= 0) { dir = 0; } }
+        }
+        newDir = dir;
         while (_kbhit())
         {
-            键 = _getch();
-            if (键 == 224)
+            key = _getch();
+            if (key == 224)
             {
-                键 = _getch();
-                if (键 == 72) { 方向 = 3; }
-                if (键 == 80) { 方向 = 1; }
-                if (键 == 75) { 方向 = 2; }
-                if (键 == 77) { 方向 = 0; }
+                key = _getch();
+                if (key == 72) { newDir = 3; }
+                if (key == 80) { newDir = 1; }
+                if (key == 75) { newDir = 2; }
+                if (key == 77) { newDir = 0; }
             }
             else
             {
-                if (键 == 119) { 方向 = 3; }
-                if (键 == 115) { 方向 = 1; }
-                if (键 == 97) { 方向 = 2; }
-                if (键 == 100) { 方向 = 0; }
-                if (键 == 113) { 活 = 0; }
+                if (key == 119) { newDir = 3; }
+                if (key == 115) { newDir = 1; }
+                if (key == 97) { newDir = 2; }
+                if (key == 100) { newDir = 0; }
+                if (key == 113) { alive = 0; }
             }
         }
-        if (活)
+        if (alive)
         {
-            头 = 蛇[0];
-            行 = 头 / 宽;
-            列 = 头 % 宽;
-            if (方向 == 0) { 列 = 列 + 1; }
-            if (方向 == 1) { 行 = 行 + 1; }
-            if (方向 == 2) { 列 = 列 - 1; }
-            if (方向 == 3) { 行 = 行 - 1; }
-            if (行 < 0) { 活 = 0; }
-            else { if (行 >= 高) { 活 = 0; } }
-            if (列 < 0) { 活 = 0; }
-            else { if (列 >= 宽) { 活 = 0; } }
-            if (活)
+            if (newDir == (oldDir + 2) % 4) { newDir = oldDir; }
+            dir = newDir;
+            oldDir = dir;
+            head = snake[0];
+            row = head / w;
+            col = head % w;
+            if (dir == 0) { col = col + 1; }
+            if (dir == 1) { row = row + 1; }
+            if (dir == 2) { col = col - 1; }
+            if (dir == 3) { row = row - 1; }
+            if (row < 0) { alive = 0; }
+            else { if (row >= h) { alive = 0; } }
+            if (col < 0) { alive = 0; }
+            else { if (col >= w) { alive = 0; } }
+            if (alive)
             {
-                新头 = 行 * 宽 + 列;
-                k = 0;
-                while (k < 长)
+                newHead = row * w + col;
+                k = 1;
+                while (k < len)
                 {
-                    if (蛇[k] == 新头) { 活 = 0; }
+                    if (snake[k] == newHead) { alive = 0; }
                     k = k + 1;
                 }
-                if (活)
+                if (alive)
                 {
-                    if (新头 == 食物) { 长 = 长 + 1; 得分 = 得分 + 1; 放食物(); }
-                    k = 长 - 1;
-                    while (k > 0) { 蛇[k] = 蛇[k - 1]; k = k - 1; }
-                    蛇[0] = 新头;
+                    if (newHead == food) { len = len + 1; score = score + 1; feed(); }
+                    k = len - 1;
+                    while (k > 0) { snake[k] = snake[k - 1]; k = k - 1; }
+                    snake[0] = newHead;
                 }
             }
         }
-        if (自动 == 0) { system("cls"); }
+        if (auto == 0) { system("cls"); }
     }
-    画();
-    printf("游戏结束, 得分 %d, 长度 %d\\n", 得分, 长);
+    draw();
+    printf("game over   score %d   len %d\\n", score, len);
     return 0;
 }`;
 
@@ -234,8 +366,6 @@ const C_KW = new Set(KEYWORDS.map((k) => k.eng));
 // 母本里这两个函数的原词带下划线，表里对外叫 getch / kbhit
 const KW_ALIAS: Record<string, string> = { _getch: "getch", _kbhit: "kbhit" };
 
-const customs = new Map<string, string>();
-let lastName = "";
 let lastOutDir = "";
 
 function el<T extends HTMLElement>(sel: string): T {
@@ -407,7 +537,7 @@ function buildTable(): void {
     <tr>
       <td class="eng">${k.eng}</td>
       <td><input class="kw-input" data-eng="${k.eng}" placeholder="${esc(k.eng)}" value="${esc(customs.get(k.eng) ?? "")}" spellcheck="false" /></td>
-      <td><button class="reset" data-idx="${idx}" title="恢复默认">↺</button></td>
+      <td><button class="reset" data-idx="${idx}" title="把这一项恢复成英文原词">↺</button></td>
     </tr>`;
   });
   body.innerHTML = html;
@@ -415,49 +545,234 @@ function buildTable(): void {
   body.querySelectorAll<HTMLInputElement>(".kw-input").forEach((inp) => {
     inp.addEventListener("input", () => {
       customs.set(inp.dataset.eng ?? "", inp.value);
-      markCustomPreset();
       renderPanes();
       refreshCount();
+      saveStore();
     });
   });
   body.querySelectorAll<HTMLButtonElement>(".reset").forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = KEYWORDS[Number(btn.dataset.idx)];
-      customs.set(k.eng, k.cn);
+      customs.set(k.eng, "");
       const inp = body.querySelector<HTMLInputElement>(`.kw-input[data-eng="${k.eng}"]`);
-      if (inp) inp.value = k.cn;
+      if (inp) inp.value = "";
       renderPanes();
       refreshCount();
+      saveStore();
     });
   });
 }
 
-function buildPresets(): void {
+/* ---------- 标签页 ---------- */
+
+function renderTabs(): void {
   const host = el("#presets");
-  host.innerHTML = PRESETS.map(
-    (p, i) => `<button class="preset${p.name === currentPreset ? " active" : ""}" data-i="${i}">${p.name}</button>`
-  ).join("");
+  host.innerHTML = tabs
+    .map(
+      (t, i) =>
+        `<button class="preset${i === active ? " active" : ""}${t.preset ? "" : " custom"}" data-i="${i}">${esc(t.name)}</button>`
+    )
+    .join("");
   host.querySelectorAll<HTMLButtonElement>(".preset").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      host.querySelectorAll(".preset").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const preset = PRESETS[Number(btn.dataset.i)];
-      currentPreset = preset.name;
-      identMap = IDENTS[preset.name] ?? {};
-      for (const k of KEYWORDS) {
-        customs.set(k.eng, preset.map[k.eng] ?? "");
+    const i = Number(btn.dataset.i);
+    btn.addEventListener("click", () => switchTo(i));
+    btn.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      if (tabs[i].preset) {
+        flash("预设标签不能改名；先「添加」一个自定义标签再改", "bad");
+        return;
       }
-      buildTable();
-      renderPanes();
-      refreshCount();
+      openMenu(i, ev.clientX, ev.clientY);
     });
   });
 }
 
-function markCustomPreset(): void {
-  currentPreset = "自定义";
-  document.querySelectorAll("#presets .preset").forEach((b) => b.classList.remove("active"));
+function saveActive(): void {
+  const t = tabs[active];
+  const m: Record<string, string> = {};
+  for (const k of KEYWORDS) {
+    const v = (customs.get(k.eng) ?? "").trim();
+    if (v) m[k.eng] = v;
+  }
+  t.map = m;
+  t.langName = el<HTMLInputElement>("#langName").value;
 }
+
+function loadActive(): void {
+  const t = tabs[active];
+  for (const k of KEYWORDS) customs.set(k.eng, t.map[k.eng] ?? "");
+  identMap = t.idents;
+  el<HTMLInputElement>("#langName").value = t.langName || "我的语言";
+}
+
+function switchTo(i: number): void {
+  if (i === active) return;
+  saveActive();
+  active = i;
+  loadActive();
+  renderTabs();
+  buildTable();
+  renderPanes();
+  refreshCount();
+  closeMenu();
+  saveStore();
+}
+
+const CUSTOM_NAME = "自定义语言";
+
+/* ---------- 标签页持久化（关掉再打开不丢改动） ---------- */
+
+const STORE_KEY = "zao.tabs.v2";
+
+function saveStore(): void {
+  try {
+    saveActive();
+    localStorage.setItem(
+      STORE_KEY,
+      JSON.stringify({
+        active,
+        tabs: tabs.map((t) => ({
+          name: t.name,
+          preset: t.preset,
+          map: t.map,
+          idents: t.idents,
+          langName: t.langName,
+        })),
+      })
+    );
+  } catch {
+    /* 存储不可用时忽略 */
+  }
+}
+
+function loadStore(): boolean {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw) as { active?: number; tabs?: Tab[] };
+    const list = data.tabs;
+    if (!Array.isArray(list) || list.length === 0) return false;
+    // 预设清单变过（比如新增了语言）就不复用旧存档，避免少掉预设
+    if (!LANGS.every((l) => list.some((t) => t.name === l.name))) return false;
+    tabs.length = 0;
+    for (const t of list) {
+      tabs.push({
+        name: String(t.name ?? "自定义语言"),
+        preset: Boolean(t.preset),
+        map: t.map ?? {},
+        idents: t.idents ?? {},
+        langName: t.langName ?? "我的语言",
+      });
+    }
+    active = Math.min(Math.max(0, Number(data.active) || 0), tabs.length - 1);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function addTab(): void {
+  saveActive();
+  if (tabs.some((t) => t.name === CUSTOM_NAME)) {
+    flash(`已经有「${CUSTOM_NAME}」了：右键它改名，再点添加`, "bad");
+    return;
+  }
+  const src = tabs[active];
+  tabs.push({
+    name: CUSTOM_NAME,
+    preset: false,
+    map: { ...src.map },
+    idents: { ...src.idents },
+    langName: src.langName,
+  });
+  active = tabs.length - 1;
+  loadActive();
+  renderTabs();
+  buildTable();
+  renderPanes();
+  refreshCount();
+  flash(`已添加「${CUSTOM_NAME}」，词表复制自「${src.name}」`, "ok");
+  saveStore();
+}
+
+/* ---------- 右键菜单 ---------- */
+
+let menuIndex = -1;
+
+function openMenu(i: number, x: number, y: number): void {
+  menuIndex = i;
+  const menu = el("#ctxMenu");
+  menu.classList.remove("hidden");
+  menu.style.left = `${Math.min(x, window.innerWidth - 140)}px`;
+  menu.style.top = `${Math.min(y, window.innerHeight - 90)}px`;
+}
+
+function closeMenu(): void {
+  el("#ctxMenu").classList.add("hidden");
+  menuIndex = -1;
+}
+
+function openRename(index: number): void {
+  const t = tabs[index];
+  const modal = el("#modal");
+  const input = el<HTMLInputElement>("#renameInput");
+  const err = el("#renameErr");
+  input.value = t.name;
+  err.textContent = "";
+  modal.classList.remove("hidden");
+  input.focus();
+  input.select();
+  modal.dataset.index = String(index);
+}
+
+function closeRename(): void {
+  el("#modal").classList.add("hidden");
+}
+
+function commitRename(): void {
+  const modal = el("#modal");
+  const index = Number(modal.dataset.index);
+  const value = el<HTMLInputElement>("#renameInput").value.trim();
+  const err = el("#renameErr");
+  if (!value) {
+    err.textContent = "名字不能为空";
+    return;
+  }
+  if (value.length > 24) {
+    err.textContent = "最多 24 个字";
+    return;
+  }
+  if (tabs.some((t, i) => i !== index && t.name === value)) {
+    err.textContent = "已经有同名标签了";
+    return;
+  }
+  tabs[index].name = value;
+  closeRename();
+  renderTabs();
+  flash(`标签改名为「${value}」`, "ok");
+  saveStore();
+}
+
+function deleteTab(index: number): void {
+  const t = tabs[index];
+  if (t.preset) return;
+  if (tabs.length === 1) return;
+  tabs.splice(index, 1);
+  if (index === active) {
+    active = Math.max(0, index - 1);
+    loadActive();
+  } else if (index < active) {
+    active -= 1;
+  }
+  renderTabs();
+  buildTable();
+  renderPanes();
+  refreshCount();
+  flash(`已删除「${t.name}」`, "ok");
+  saveStore();
+}
+
+/* ---------- 导入 / 导出 ---------- */
 
 function flash(text: string, kind: "ok" | "bad" | ""): void {
   el("#statusText").textContent = text;
@@ -469,6 +784,7 @@ type ZaoWord = { eng: string; scope: string; word: string };
 type ZaoProject = { format: string; name: string; preset: string; words: ZaoWord[] };
 
 async function exportZao(): Promise<void> {
+  saveActive();
   const name = el<HTMLInputElement>("#langName").value.trim() || "我的语言";
   const words: ZaoWord[] = KEYWORDS.map((k) => ({
     eng: k.eng,
@@ -476,7 +792,7 @@ async function exportZao(): Promise<void> {
     word: (customs.get(k.eng) ?? "").trim() || k.eng,
   }));
   try {
-    const saved = await invoke<string>("export_zao", { name, preset: currentPreset, words });
+    const saved = await invoke<string>("export_zao", { name, preset: tabs[active].name, words });
     if (saved) flash(`已导出：${saved}`, "ok");
   } catch (e) {
     flash(String(e), "bad");
@@ -487,42 +803,40 @@ async function importZao(): Promise<void> {
   try {
     const proj = await invoke<ZaoProject | null>("import_zao");
     if (!proj) return;
+    saveActive();
+    const base = (proj.name || "导入").trim() || "导入";
+    let name = base;
+    let n = 2;
+    while (tabs.some((t) => t.name === name)) name = `${base} (${n++})`;
+    const known = LANGS.find((l) => l.name === proj.preset);
+    const map: Record<string, string> = {};
+    const byEng = new Map(KEYWORDS.map((k) => [k.eng, k]));
     let applied = 0;
     const unknown: string[] = [];
-    const byEng = new Map(KEYWORDS.map((k) => [k.eng, k]));
     for (const w of proj.words) {
       if (!byEng.has(w.eng)) {
         unknown.push(w.eng);
         continue;
       }
-      customs.set(w.eng, (w.word ?? "").trim());
+      const v = (w.word ?? "").trim();
+      if (v && v !== w.eng) map[w.eng] = v;
       applied++;
     }
-    el<HTMLInputElement>("#langName").value = proj.name || "我的语言";
-    currentPreset = PRESETS.some((p) => p.name === proj.preset) ? proj.preset : "自定义";
-    identMap = IDENTS[currentPreset] ?? {};
-    buildPresets();
+    tabs.push({ name, preset: false, map, idents: { ...(known?.idents ?? {}) }, langName: proj.name || "我的语言" });
+    active = tabs.length - 1;
+    loadActive();
+    renderTabs();
     buildTable();
     renderPanes();
     refreshCount();
     const tail = unknown.length ? `，${unknown.length} 项当前版本不认识（已跳过）` : "";
-    flash(`已导入「${proj.name}」：${applied} 项${tail}`, unknown.length ? "bad" : "ok");
+    flash(`已导入「${proj.name}」到新标签「${name}」：${applied} 项${tail}`, unknown.length ? "bad" : "ok");
   } catch (e) {
     flash(String(e), "bad");
   }
 }
 
-function newProject(): void {
-  for (const k of KEYWORDS) customs.set(k.eng, "");
-  el<HTMLInputElement>("#langName").value = "我的语言";
-  currentPreset = "自定义";
-  identMap = {};
-  buildPresets();
-  buildTable();
-  renderPanes();
-  refreshCount();
-  flash("已新建空白语言：词表全英文，按需逐项改写", "ok");
-}
+/* ---------- 生成 ---------- */
 
 type Step = { name: string; ok: boolean; detail: string; ms: number };
 type Resp = {
@@ -569,10 +883,8 @@ function renderSteps(resp: Resp): void {
 async function generate(): Promise<void> {
   const btn = el<HTMLButtonElement>("#genBtn");
   const status = el("#statusText");
+  saveActive();
   const name = el<HTMLInputElement>("#langName").value.trim() || "我的语言";
-  if (name !== lastName) {
-    lastName = name;
-  }
 
   const map = KEYWORDS.map((k) => ({
     eng: k.eng,
@@ -584,16 +896,14 @@ async function generate(): Promise<void> {
   el(".statusbar").classList.remove("bad", "ok");
 
   try {
-    const resp = await invoke<Resp>("generate", { req: { name, map } });
+    const resp = await invoke<Resp>("generate", { req: { name, map, idents: identMap } });
     lastOutDir = resp.out_dir;
     renderSteps(resp);
     el<HTMLPreElement>("#demoCode").textContent = resp.demo_code || "—";
     el<HTMLPreElement>("#treeOut").textContent = resp.tree || "—";
     el<HTMLPreElement>("#irOut").textContent = resp.ir || "—";
     el<HTMLButtonElement>("#openBtn").disabled = false;
-    status.textContent = resp.ok
-      ? `完成：${resp.self_check}`
-      : resp.message;
+    status.textContent = resp.ok ? `完成：${resp.self_check}` : resp.message;
     el(".statusbar").classList.toggle("ok", resp.ok);
     el(".statusbar").classList.toggle("bad", !resp.ok);
     if (resp.ok) switchTab("steps");
@@ -617,18 +927,16 @@ function switchTab(tab: string): void {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  for (const k of KEYWORDS) customs.set(k.eng, k.cn);
-  buildPresets();
+  loadStore();
+  loadActive();
+  renderTabs();
   buildTable();
   renderPanes();
   bindScrollSync();
   refreshCount();
 
-  el<HTMLButtonElement>("#genBtn").addEventListener("click", () => {
-    void generate();
-  });
-
-  el<HTMLButtonElement>("#newBtn").addEventListener("click", newProject);
+  el<HTMLButtonElement>("#genBtn").addEventListener("click", () => void generate());
+  el<HTMLButtonElement>("#addBtn").addEventListener("click", addTab);
   el<HTMLButtonElement>("#importBtn").addEventListener("click", () => void importZao());
   el<HTMLButtonElement>("#exportBtn").addEventListener("click", () => void exportZao());
 
@@ -639,4 +947,32 @@ window.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll<HTMLButtonElement>("#tabbar button").forEach((b) => {
     b.addEventListener("click", () => switchTab(b.dataset.tab ?? "steps"));
   });
+
+  el("#ctxMenu").querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const idx = menuIndex;
+      const act = b.dataset.act;
+      closeMenu();
+      if (idx < 0) return;
+      if (act === "rename") openRename(idx);
+      if (act === "delete") deleteTab(idx);
+    });
+  });
+
+  el("#renameOk").addEventListener("click", commitRename);
+  el("#renameCancel").addEventListener("click", closeRename);
+  el<HTMLInputElement>("#renameInput").addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") commitRename();
+    if (ev.key === "Escape") closeRename();
+  });
+  el("#modal").addEventListener("click", (ev) => {
+    if (ev.target === el("#modal")) closeRename();
+  });
+  el("#modal").addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+  window.addEventListener("click", (ev) => {
+    const menu = el("#ctxMenu");
+    if (!menu.classList.contains("hidden") && !menu.contains(ev.target as Node)) closeMenu();
+  });
+  window.addEventListener("blur", closeMenu);
 });

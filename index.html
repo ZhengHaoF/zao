@@ -33,7 +33,7 @@
         <div class="panel-head">
           <h2>关键词表</h2>
           <div class="head-actions">
-            <button id="newBtn" class="mini" title="清空词表，回到全英文">新建</button>
+            <button id="addBtn" class="mini" title="新增一个自定义语言标签（复制当前词表）">添加</button>
             <button id="importBtn" class="mini" title="导入 .zao 工程文件">导入</button>
             <button id="exportBtn" class="mini" title="把当前词表存成 .zao">导出</button>
             <span class="badge" id="wordCount">0</span>
@@ -60,8 +60,8 @@
         </div>
         <p class="hint">
           英文原词始终保留（并集模式），所以你生成的编译器还能编译自己。
-          <br />系统函数改的是写法，PE 导入名照旧；<code>main / 开始 / 本</code> 属于语法入口，不参与替换。
-          <br />右侧示例里的 <code>蛇 / 长 / 得分 / 方向</code> 是标识符（自己起的名字），不是关键字，怎么写都行。
+          <br />系统函数改的是写法，PE 导入名照旧；<code>main / start / self</code> 属于语法入口，不参与替换。
+          <br />标签就是一门待生成的语言：点「添加」复制当前词表，右键自定义标签可改名或删除。
         </p>
       </aside>
 
@@ -107,5 +107,22 @@
         </footer>
       </section>
     </main>
+
+    <div id="ctxMenu" class="ctx hidden">
+      <button data-act="rename">重命名</button>
+      <button data-act="delete" class="danger">删除标签</button>
+    </div>
+
+    <div id="modal" class="modal hidden">
+      <div class="modal-card">
+        <h3>重命名标签</h3>
+        <input id="renameInput" maxlength="24" spellcheck="false" />
+        <p id="renameErr" class="modal-err"></p>
+        <div class="modal-actions">
+          <button id="renameCancel" class="mini">取消</button>
+          <button id="renameOk" class="mini ok">确定</button>
+        </div>
+      </div>
+    </div>
   </body>
 </html>
