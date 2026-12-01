@@ -39,14 +39,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--line);
   background: #fff;
   flex: 0 0 auto;
 }
 
-.brand { display: flex; align-items: center; gap: 11px; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .mark {
   display: grid;
   place-items: center;
@@ -65,11 +65,12 @@ body {
 }
 .brand-text p {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--dim);
+  white-space: nowrap;
 }
 
-.actions { display: flex; align-items: center; gap: 10px; }
+.actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 
 .namefield {
   display: flex;
