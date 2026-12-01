@@ -2,13 +2,22 @@
 
 > 桌面端叫「造语言工作台」，仓库名 `zao`。
 
-说不会编程是因为看不懂英文的都是扯淡。
+创造任意语言的自举编译器・学不会编程怪不懂英语，都是扯淡。
 
 用一张 **英文关键词 → 你的写法** 的对照表，在几秒内生成一门能编译自己、也能出 Windows exe 的自研语言。
 
 ![界面](预览-生成结果.png)
 
 不是模板生成器，也不是文本替换玩具：每次生成都会真的跑一遍 `母本编译 → 自举比对 → 示例编译运行`，四步全绿才算成。
+
+## 下载
+
+成品在 [Releases](https://github.com/ZhengHaoF/zao/releases/latest)：
+
+- `zao-workbench_x.y.z_x64-setup.exe` —— NSIS 安装包
+- `zao-workbench-x.y.z-win64-portable.zip` —— 绿色版（解压即用，含 README 与示例源码）
+
+两者都需要系统已有 WebView2（Win10/11 默认自带）。
 
 ## 怎么用
 
