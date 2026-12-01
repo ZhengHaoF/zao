@@ -1,14 +1,15 @@
-# 母本构建链：上游源码 → 转英文关键字 → MSVC 编译第一版 → 编出母本 → 自举校验
+# 母本构建链：母本源码 → 转英文关键字 → MSVC 编译第一版 → 编出母本 → 自举校验
 #
 # 用法：
-#   powershell -File build.ps1                  # 全量构建 + 校验
-#   powershell -File build.ps1 -VerifyOnly      # 只校验已产出的哈希，不重编
+#   powershell -File build.ps1                     # 全量构建 + 校验
+#   powershell -File build.ps1 -VerifyOnly         # 只校验已产出的哈希，不重编
+#   powershell -File build.ps1 -SourceC <路径>      # 指定母本源码（中文关键字版）
 #
 # 依赖：Python 3、Visual Studio BuildTools（x86 工具链）
 
 param(
-    [string]$ZhiDir = "D:\work\zhi",          # 上游知语言仓库（读 源码\zhi.c 与 构建\zhi.exe）
-    [string]$MotherC = "",                    # 母本源码，默认取 ..\src-tauri\assets\mother.c
+    [string]$SourceC = "D:\work\zhi\源码\zhi.c",   # 母本源码（GBK，中文关键字）
+    [string]$MotherC = "",                          # 本工程母本，默认取 ..\src-tauri\assets\mother.c
     [string]$OutDir = "out",
     [switch]$VerifyOnly
 )
@@ -21,9 +22,9 @@ $MotherExe = Join-Path (Split-Path $PSScriptRoot -Parent) "src-tauri\assets\moth
 
 # 验收基线：任一哈希对不上就说明链条断了
 $Expect = @{
-    "zhi_self.exe"    = "D3B4DDE7C04878179BA9A67CD57C0B7A42AF1BE12C12FF48C71AAD6E42F1412F"  # = 上游发布 zhi.exe
-    "mother.exe"      = "F0AF7114B69233A2FEEEF207DEE971ED46F996A996B589081CDC0D1E7A19EF2B"  # = 现嵌入 assets\mother.exe
-    "mother_check.exe"= "F0AF7114B69233A2FEEEF207DEE971ED46F996A996B589081CDC0D1E7A19EF2B"
+    "seed_self.exe"    = "D3B4DDE7C04878179BA9A67CD57C0B7A42AF1BE12C12FF48C71AAD6E42F1412F"  # 第一版编出来的成品
+    "mother.exe"       = "F0AF7114B69233A2FEEEF207DEE971ED46F996A996B589081CDC0D1E7A19EF2B"  # = 现嵌入 assets\mother.exe
+    "mother_check.exe" = "F0AF7114B69233A2FEEEF207DEE971ED46F996A996B589081CDC0D1E7A19EF2B"
 }
 
 function Sha([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash }
@@ -75,29 +76,31 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Write-Host "母本构建链" -ForegroundColor Cyan
 
 if (-not $VerifyOnly) {
-    # ① 上游源码 → 英文关键字
-    Write-Host "`n① 转换：zhi.c → zhi_en.c"
-    python conv_zhi_en.py (Join-Path $ZhiDir "源码\zhi.c") "zhi_en.c" | Select-Object -First 1
+    # ① 母本源码 → 英文关键字
+    Write-Host "`n① 转换：母本源码 → mother_en.c"
+    Remove-Item "mother_en.c" -Force -ErrorAction SilentlyContinue
+    python conv_keywords.py $SourceC "mother_en.c" | Select-Object -First 1
+    if (-not (Test-Path "mother_en.c")) { throw "转换没有产出 mother_en.c" }
 
-    # ② 第一版 seed A：上游源码原样，用 MSVC 编出来
-    Write-Host "`n② seed A：MSVC 编译上游源码 → stage0_zhien.exe"
-    Cl "/nologo /O2 /MT /D_CRT_SECURE_NO_WARNINGS /FIstdint.h /FIstdio.h /FIstdlib.h /FIstring.h /Fo:out\ /Fe:out\stage0_zhien.exe zhi_en.c" "build_zhien.log" "out\stage0_zhien.exe"
-    Write-Host ("        {0} 字节" -f (Size "out\stage0_zhien.exe"))
+    # ② 第一版：源码原样，用 MSVC 编出来
+    Write-Host "`n② 第一版：MSVC 编译母本源码 → stage0_seed.exe"
+    Cl "/nologo /O2 /MT /D_CRT_SECURE_NO_WARNINGS /FIstdint.h /FIstdio.h /FIstdlib.h /FIstring.h /Fo:out\ /Fe:out\stage0_seed.exe mother_en.c" "build_seed.log" "out\stage0_seed.exe"
+    Write-Host ("        {0} 字节" -f (Size "out\stage0_seed.exe"))
 
-    # ③ 验等价：seed A 编 zhi_en.c，应与上游发布的 zhi.exe 逐字节相同
-    Write-Host "`n③ seed A 自举：stage0_zhien.exe 编译 zhi_en.c"
-    $zi = Join-Path $OutDir "zhi_self.exe"
-    Remove-Item $zi -Force -ErrorAction SilentlyContinue
-    Run (Join-Path $OutDir "stage0_zhien.exe") @("-t", "pe", "-o", $zi, "zhi_en.c")
-    AssertHash $zi $Expect["zhi_self.exe"] "zhi_self.exe"
+    # ③ 验等价：第一版编母本源码，产物应与已发布母本二进制逐字节相同
+    Write-Host "`n③ 第一版自举：stage0_seed.exe 编译 mother_en.c"
+    $s1 = Join-Path $OutDir "seed_self.exe"
+    Remove-Item $s1 -Force -ErrorAction SilentlyContinue
+    Run (Join-Path $OutDir "stage0_seed.exe") @("-t", "pe", "-o", $s1, "mother_en.c")
+    AssertHash $s1 $Expect["seed_self.exe"] "seed_self.exe"
 
-    # ④ seed B：我们的母本源码，同一套 MSVC 参数编出来
-    Write-Host "`n④ seed B：MSVC 编译母本源码 → stage0_mother.exe"
+    # ④ 本工程母本源码，同一套 MSVC 参数编出来
+    Write-Host "`n④ 第二版：MSVC 编译本工程母本 → stage0_mother.exe"
     Copy-Item -LiteralPath $MotherC -Destination "mother.c" -Force
     Cl ("/nologo /O2 /MT /D_CRT_SECURE_NO_WARNINGS /FIstdint.h /FIstdio.h /FIstdlib.h /FIstring.h /FIconio.h /Fo:out\ /Fe:out\stage0_mother.exe mother.c") "build_mother.log" "out\stage0_mother.exe"
     Write-Host ("        {0} 字节" -f (Size "out\stage0_mother.exe"))
 
-    # ⑤ 母本第一代：seed B 编译母本源码
+    # ⑤ 母本第一代：第二版编译母本源码
     Write-Host "`n⑤ 母本第一代：stage0_mother.exe 编译 mother.c"
     $m1 = Join-Path $OutDir "mother.exe"
     Remove-Item $m1 -Force -ErrorAction SilentlyContinue
@@ -112,7 +115,7 @@ if (-not $VerifyOnly) {
     AssertHash $m2 $Expect["mother_check.exe"] "mother_check.exe"
 } else {
     Write-Host "`n跳过编译，只校验已有产物"
-    AssertHash (Join-Path $OutDir "zhi_self.exe") $Expect["zhi_self.exe"] "zhi_self.exe"
+    AssertHash (Join-Path $OutDir "seed_self.exe") $Expect["seed_self.exe"] "seed_self.exe"
     AssertHash (Join-Path $OutDir "mother.exe") $Expect["mother.exe"] "mother.exe"
     AssertHash (Join-Path $OutDir "mother_check.exe") $Expect["mother_check.exe"] "mother_check.exe"
 }

@@ -399,7 +399,7 @@ fn generate_pipeline(app: tauri::AppHandle, req: GenReq) -> Result<GenResp, Stri
         ),
         (
             "\"项目地址：https://gitee.com/zhiyuyan/zhi.git \\n\"",
-            "\"母本：知语言 0.0.8 · (C) 位中原 · MulanPSL-2.0\\n\"".to_string(),
+            "\"用法：lang.exe -t pe -o 输出.exe 源码.c\\n\"".to_string(),
         ),
     ] {
         if src.contains(from) {
