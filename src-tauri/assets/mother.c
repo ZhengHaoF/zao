@@ -4344,11 +4344,17 @@ int lk_gen_pe(struct target_mod_t *mod, char *out_name_arg)
     dos_hdr[0] = 0x4D;   dos_hdr[1] = 0x5A;   dos_hdr[2] = 0x90;   dos_hdr[3] = 0x00;   dos_hdr[4] = 0x03;   dos_hdr[5] = 0x00;   dos_hdr[6] = 0x00;   dos_hdr[7] = 0x00;
     dos_hdr[8] = 0x04;   dos_hdr[9] = 0x00;   dos_hdr[10] = 0x00;  dos_hdr[11] = 0x00;  dos_hdr[12] = 0xFF;  dos_hdr[13] = 0xFF;  dos_hdr[14] = 0x00;  dos_hdr[15] = 0x00;
     dos_hdr[16] = 0xB8;  dos_hdr[17] = 0x00;  dos_hdr[18] = 0x00;  dos_hdr[19] = 0x00;  dos_hdr[20] = 0x00;  dos_hdr[21] = 0x00;  dos_hdr[22] = 0x00;  dos_hdr[23] = 0x00;
-    dos_hdr[24] = 0x40;  dos_hdr[25] = 0x00;  dos_hdr[26] = 0x00;  dos_hdr[27] = 0x00;  dos_hdr[28] = 0x5A;  dos_hdr[29] = 0x68;  dos_hdr[30] = 0x69;  dos_hdr[31] = 0x59;
-    dos_hdr[32] = 0x75;  dos_hdr[33] = 0x59;  dos_hdr[34] = 0x61;  dos_hdr[35] = 0x6E;  dos_hdr[36] = 0x00;  dos_hdr[37] = 0x28;  dos_hdr[38] = 0x43;  dos_hdr[39] = 0x29;
-    dos_hdr[40] = 0x00;  dos_hdr[41] = 0x57;  dos_hdr[42] = 0x65;  dos_hdr[43] = 0x69;  dos_hdr[44] = 0x5A;  dos_hdr[45] = 0x68;  dos_hdr[46] = 0x6F;  dos_hdr[47] = 0x6E;
-    dos_hdr[48] = 0x67;  dos_hdr[49] = 0x59;  dos_hdr[50] = 0x75;  dos_hdr[51] = 0x61;  dos_hdr[52] = 0x6E;  dos_hdr[53] = 0x00;  dos_hdr[54] = 0x00;  dos_hdr[55] = 0x00;
-    dos_hdr[56] = 0x00;  dos_hdr[57] = 0x00;  dos_hdr[58] = 0x00;  dos_hdr[59] = 0x00;  dos_hdr[60] = 0x80;  dos_hdr[61] = 0x00;  dos_hdr[62] = 0x00;  dos_hdr[63] = 0x00;
+    dos_hdr[24] = 0x40;  dos_hdr[25] = 0x00;  dos_hdr[26] = 0x00;  dos_hdr[27] = 0x00;
+    /* DOS header reserved area: this linker's own signature */
+    dos_hdr[28] = 0x5A;  dos_hdr[29] = 0x61;  dos_hdr[30] = 0x6F;  dos_hdr[31] = 0x28;
+    dos_hdr[32] = 0x43;  dos_hdr[33] = 0x29;  dos_hdr[34] = 0x32;  dos_hdr[35] = 0x30;
+    dos_hdr[36] = 0x32;  dos_hdr[37] = 0x36;  dos_hdr[38] = 0x00;  dos_hdr[39] = 0x00;
+    dos_hdr[40] = 0x00;  dos_hdr[41] = 0x00;  dos_hdr[42] = 0x00;  dos_hdr[43] = 0x00;
+    dos_hdr[44] = 0x00;  dos_hdr[45] = 0x00;  dos_hdr[46] = 0x00;  dos_hdr[47] = 0x00;
+    dos_hdr[48] = 0x00;  dos_hdr[49] = 0x00;  dos_hdr[50] = 0x00;  dos_hdr[51] = 0x00;
+    dos_hdr[52] = 0x00;  dos_hdr[53] = 0x00;  dos_hdr[54] = 0x00;  dos_hdr[55] = 0x00;
+    dos_hdr[56] = 0x00;  dos_hdr[57] = 0x00;  dos_hdr[58] = 0x00;  dos_hdr[59] = 0x00;
+    dos_hdr[60] = 0x80;  dos_hdr[61] = 0x00;  dos_hdr[62] = 0x00;  dos_hdr[63] = 0x00;
     dos_stub = malloc(64);
     if (!dos_stub) { printf("linker: out of memory (DOS stub)\n"); exit(-1); }
     memset(dos_stub, 0, 64);
@@ -4722,7 +4728,7 @@ struct target_mod_t *load_module(char *nm)
     if (!f) { printf("cannot open the IR file %s\n", nm); exit(-1); }
     buf = malloc(4);
     magic = ir_read_int(f, buf);
-    if (magic != ('Z' | ('H' << 8) | ('I' << 16) | ('R' << 24)))
+    if (magic != ('Z' | ('A' << 8) | ('O' << 16) | ('I' << 24)))
     { printf("invalid IR file %s\n", nm); exit(-1); }
     version = ir_read_int(f, buf);
     if (version != 1) { printf("unsupported IR version %d\n", version); exit(-1); }
