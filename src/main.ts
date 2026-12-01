@@ -62,7 +62,7 @@ const KEYWORDS: KwDef[] = [
 const ID_KEYS = [
   "snake", "len", "score", "dir", "food", "alive", "w", "h", "auto", "frames",
   "newDir", "oldDir", "head", "row", "col", "newHead", "k", "key", "cell", "mark",
-  "feed", "draw", "waitSec", "argc", "argv",
+  "feed", "draw", "waitTick", "argc", "argv",
 ];
 
 type LangDef = { name: string; map: Record<string, string>; idents: Record<string, string> };
@@ -81,7 +81,7 @@ const LANGS: LangDef[] = [
     name: "中文",
     map: Object.fromEntries(KEYWORDS.map((k) => [k.eng, k.cn])),
     idents: ids(["蛇", "长", "得分", "方向", "食物", "活", "宽", "高", "自动", "帧", "新方向", "旧方向",
-      "头", "行", "列", "新头", "k", "键", "格", "是", "放食物", "画", "等一秒", "参数个数", "参数表"]),
+      "头", "行", "列", "新头", "k", "键", "格", "是", "放食物", "画", "等一拍", "参数个数", "参数表"]),
   },
   {
     name: "文言文",
@@ -99,7 +99,7 @@ const LANGS: LangDef[] = [
       exit: "归", getch: "受键", kbhit: "候键", system: "清屏",
     },
     idents: ids(["蛇形", "长", "得分", "方向", "食", "存", "宽", "高", "自动", "帧", "新方向", "旧方向",
-      "首", "行", "列", "新首", "k", "键", "格", "是", "投食", "绘", "候片刻", "参数个数", "参数表"]),
+      "首", "行", "列", "新首", "k", "键", "格", "是", "投食", "绘", "候一瞬", "参数个数", "参数表"]),
   },
   {
     name: "韩语",
@@ -119,7 +119,7 @@ const LANGS: LangDef[] = [
     },
     idents: ids(["뱀", "몸길이", "점수", "방향", "먹이", "살아", "너비", "높이", "자동", "프레임",
       "새방향", "옛방향", "머리", "행", "열", "새머리", "k", "키", "격자", "있음",
-      "먹이놓기", "그리기", "일초쉼", "인수개수", "인수표"]),
+      "먹이놓기", "그리기", "잠깐쉼", "인수개수", "인수표"]),
   },
   {
     name: "世界语",
@@ -139,7 +139,7 @@ const LANGS: LangDef[] = [
     },
     idents: ids(["serpento", "korpolongo", "poentaro", "direkto", "manĝaĵo", "viva", "larĝo",
       "alto", "aŭtomata", "kadroj", "novaDirekto", "malnovaDirekto", "kapo", "vico", "kolumno",
-      "novaKapo", "k", "ŝlosilo", "ĉelo", "jes", "metiManĝaĵon", "desegni", "atendiUnu",
+      "novaKapo", "k", "ŝlosilo", "ĉelo", "jes", "metiManĝaĵon", "desegni", "atendiPaŝon",
       "argNombro", "argTabelo"]),
   },
   {
@@ -180,7 +180,7 @@ const LANGS: LangDef[] = [
     },
     idents: ids(["ᏍᏆ", "ᎳᎡᎾ", "ᏏᏣᎣᎵᎡ", "ᏓᎢᎵ", "ᏉᎣᎣᏓ", "ᎠᎳᎢᏊᎡ", "Ꮺ", "Ꭽ",
       "ᎠᎤᏔᎣ", "ᏉᎵᎠᎹᎡᏏ", "ᎾᎡᏪᏓᎢᎵ", "ᎣᎳᏓᏓᎢᎵ", "ᎭᎡᎠᏓ", "ᎵᎣᏪ", "ᏣᎣᎳ", "ᎾᎡᏪᎭᎡᎠᏓ",
-      "Ꭷ", "ᎧᎡᏯ", "ᏣᎡᎳᎳ", "ᎹᎠᎵᎧ", "ᏉᎡᎡᏓ", "ᏓᎵᎠᏪ", "ᏪᎠᎢᏔᏏᎡᏣ", "ᎠᎵᎦᏣ", "ᎠᎵᎦᏊ"]),
+      "Ꭷ", "ᎧᎡᏯ", "ᏣᎡᎳᎳ", "ᎹᎠᎵᎧ", "ᏉᎡᎡᏓ", "ᏓᎵᎠᏪ", "ᏪᎠᎢᏔᏔᎢᏣᎧ", "ᎠᎵᎦᏣ", "ᎠᎵᎦᏊ"]),
   },
 ];
 
@@ -254,9 +254,9 @@ void draw()
     }
 }
 
-void waitSec()
+void waitTick()
 {
-    system("ping -n 2 127.0.0.1 > nul");
+    system("ping -n 1 127.0.0.1 > nul");
 }
 
 int main(int argc, char **argv)
@@ -289,7 +289,7 @@ int main(int argc, char **argv)
     {
         if (auto == 0) { draw(); }
         if (auto == 0) { printf("score %d   len %d   arrows / WASD  Q quit\\n", score, len); }
-        if (auto == 0) { waitSec(); }
+        if (auto == 0) { waitTick(); }
         if (auto) { frames = frames + 1; if (frames > 24) { alive = 0; } }
         if (auto)
         {

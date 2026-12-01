@@ -615,9 +615,9 @@ $VOID draw()
     }
 }
 
-$VOID waitSec()
+$VOID waitTick()
 {
-    $SYSTEM("ping -n 2 127.0.0.1 > nul");
+    $SYSTEM("ping -n 1 127.0.0.1 > nul");
 }
 
 $INT main($INT argc, $CHAR **argv)
@@ -650,7 +650,7 @@ $INT main($INT argc, $CHAR **argv)
     {
         $IF (auto == 0) { draw(); }
         $IF (auto == 0) { $PRINTF("score %d   len %d   arrows / WASD  Q quit\n", score, len); }
-        $IF (auto == 0) { waitSec(); }
+        $IF (auto == 0) { waitTick(); }
         $IF (auto) { frames = frames + 1; $IF (frames > 24) { alive = 0; } }
         $IF (auto)
         {
